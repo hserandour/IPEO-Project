@@ -87,3 +87,17 @@ python scripts/download_data.py --only npy   # only the preprocessed tiles (seas
 
 - `data/raw/seasfire_1deg_subset.zarr`: full SeasFire cube, 1° grid, 8-day steps
 - `data/raw/seas_npy`: preprocessed 20×20 tiles split into train/val/test, plus `countries.geojson`
+
+## Running experiments
+
+```bash
+python scripts/compute_stats.py --year-scores 2018 2019   # data/processed, masks, stats.json, year scores
+python scripts/run_experiment.py --config configs/spatial/all.yaml --seed 0
+python scripts/run_experiment.py --config configs/spatial/random_removal.yaml --seed 0 1 2
+python scripts/run_experiment.py --config configs/baselines/climatology.yaml
+python scripts/aggregate_results.py --reference spatial/all   # tables in results/summary/
+```
+
+- Each experiment config inherits `configs/base.yaml` (`base:`) and changes only what it studies. `--set key=value` overrides one value, e.g. a smoke test: `--set train.iterations=200 --set eval.max_samples=4`. `--dry-run` shows the selected years, pixels and channels without training.
+- Spatial: `all` (E0), `no_africa` (E1), `random_removal` (E2, seeds 0 1 2), `region_balanced` (E3), `na_only`, `africa_only`, `finetune_na` (needs `spatial/all` with the same seed first). Temporal: `all_years`, `most_recent_k`, `random_k`, `similarity_k`, `single_year`. Baselines: `climatology`, `persistence`, `pixel_lgbm`.
+- Outputs: checkpoints in `checkpoints/<group>/<experiment>/seed<k>/`, metrics per run in `results/metrics/<group>/<experiment>/seed<k>.csv` (+ `.json` with the resolved config). F1 / IoU thresholds are chosen on 2018 and applied to 2019.

@@ -15,9 +15,16 @@ obtained exactly without touching the data again, and only training steps ever c
 Decide once whether stats come from all training years or from the selected years and keep
 that choice identical across experiments (`stats` option of `build_datasets`).
 
-The variable names below follow the SeasFire cube but are assumptions: pass your own
-`predictors` dict ({name: transform}) and check with `check_variables`. Transforms:
+The defaults match `data/raw/seasfire_1deg_subset.zarr` (1 deg, 966 steps x 180 x 360), whose
+predictors are mslp, ndvi, pop_dens, rel_hum, t2m_mean, tp, vpd, ws10 and whose target is
+gwis_ba. Pass your own `predictors` dict ({name: transform}) for another cube. Transforms:
 "none", "log1p" (for skewed variables such as precipitation and population density), "sqrt".
+
+Land mask: this cube has no land-sea mask variable, and the ERA5 variables (t2m_mean, mslp,
+...) are defined over the ocean too. A pixel is therefore land when NDVI is defined at ANY
+time step: 29.2 % of the grid, and it contains every pixel that ever burned (checked on the
+cube). "Any" rather than "all" keeps pixels where NDVI is missing in some seasons (snow,
+polar night); those gaps become 0 (the mean) after normalisation.
 """
 
 from __future__ import annotations
@@ -28,16 +35,18 @@ from pathlib import Path
 import numpy as np
 
 DEFAULT_PREDICTORS = {
-    "t2m_mean": "none",   # 2 m temperature
-    "vpd": "none",        # vapour pressure deficit
-    "tp": "log1p",        # total precipitation
-    "swvl1": "none",      # soil moisture
-    "ndvi": "none",       # vegetation greenness
-    "lai": "none",        # leaf area index
-    "pop_dens": "log1p",  # population density
+    "t2m_mean": "none",   # 2 m temperature (K)
+    "vpd": "none",        # vapour pressure deficit (hPa)
+    "rel_hum": "none",    # relative humidity (%)
+    "tp": "log1p",        # total precipitation (mm), very skewed
+    "ws10": "none",       # 10 m wind speed (m/s)
+    "mslp": "none",       # mean sea-level pressure (Pa)
+    "ndvi": "none",       # vegetation greenness (-1 to 1)
+    "pop_dens": "log1p",  # population density (persons / km2), very skewed
 }
 DEFAULT_BURNED_VAR = "gwis_ba"
-DEFAULT_LAND_VAR = "lsm"
+DEFAULT_LAND_VAR = None        # land-sea mask (fraction of land); the 1 deg cube has none
+DEFAULT_LAND_FROM = "ndvi"     # otherwise: land = this variable is finite at some time step
 
 TRANSFORMS = {
     "none": lambda a: a,
@@ -116,6 +125,7 @@ def preprocess_cube(
     burned_var: str = DEFAULT_BURNED_VAR,
     land_var: str | None = DEFAULT_LAND_VAR,
     land_threshold: float = 0.5,
+    land_from: str | None = DEFAULT_LAND_FROM,
     dtype: str = "float32",
     chunk: int = 46,
 ) -> Path:
@@ -124,14 +134,18 @@ def preprocess_cube(
     Args:
         ds: xarray Dataset (e.g. `xr.open_zarr(path)`).
         predictors: {variable: transform}. Variables without a time dimension are repeated.
-        land_var: land-sea mask variable (fraction of land). Falls back to "has data" with a
-            warning when missing.
+        land_var: land-sea mask variable (fraction of land), thresholded at `land_threshold`.
+            Takes precedence over `land_from` when given.
+        land_from: variable defined on land only (e.g. NDVI); land = finite at some time step.
+            Used when `land_var` is None. Do not use an ERA5 variable: they cover the ocean.
         dtype: storage dtype of predictors.npy. float16 halves the size but loses precision
             on large raw values such as temperature in kelvin (about 0.25 K at 300 K).
         chunk: time steps processed at once.
     """
     predictors = dict(predictors or DEFAULT_PREDICTORS)
-    check_variables(ds, [*predictors, burned_var])
+    if not land_var and not land_from:
+        raise ValueError("Give `land_var` (land-sea mask) or `land_from` (e.g. 'ndvi')")
+    check_variables(ds, [*predictors, burned_var, land_var or land_from])
     for name, tr in predictors.items():
         if tr not in TRANSFORMS:
             raise ValueError(f"Unknown transform {tr!r} for {name}; choose from {list(TRANSFORMS)}")
@@ -144,19 +158,24 @@ def preprocess_cube(
     C = len(predictors)
     names = list(predictors)
 
+    def read(da, a, b):
+        if tname in da.dims:
+            return da.isel({tname: slice(a, b)}).transpose(tname, latname, lonname).values.astype(np.float32)
+        static = da.transpose(latname, lonname).values.astype(np.float32)
+        return np.broadcast_to(static, (b - a, H, W))
+
     # land mask
-    if land_var and land_var in ds.variables:
+    if land_var:
         lsm = ds[land_var]
         if tname in lsm.dims:
             lsm = lsm.isel({tname: 0})
         land = np.nan_to_num(lsm.transpose(latname, lonname).values, nan=0.0) >= land_threshold
     else:
-        import warnings
-
-        warnings.warn(f"Land variable {land_var!r} not found; using 'first predictor is not NaN'.")
-        first = ds[names[0]]
-        first = first.isel({tname: 0}) if tname in first.dims else first
-        land = np.isfinite(first.transpose(latname, lonname).values)
+        land = np.zeros((H, W), dtype=bool)
+        for a in range(0, T, chunk):
+            land |= np.isfinite(read(ds[land_from], a, min(a + chunk, T))).any(0)
+    if not land.any():
+        raise ValueError(f"Empty land mask from {land_var or land_from!r}")
 
     years, steps = years_and_steps(ds[tname].values)
 
@@ -164,12 +183,6 @@ def preprocess_cube(
     burned = np.lib.format.open_memmap(out / "burned.npy", mode="w+", dtype=np.uint8, shape=(T, H, W))
     sums, sumsq = np.zeros((T, C)), np.zeros((T, C))
     count = np.zeros((T, C), dtype=np.int64)
-
-    def read(da, a, b):
-        if tname in da.dims:
-            return da.isel({tname: slice(a, b)}).transpose(tname, latname, lonname).values.astype(np.float32)
-        static = da.transpose(latname, lonname).values.astype(np.float32)
-        return np.broadcast_to(static, (b - a, H, W))
 
     for a in range(0, T, chunk):
         b = min(a + chunk, T)
@@ -188,6 +201,7 @@ def preprocess_cube(
     lon = to_180_list(ds[lonname].values)
     meta = {
         "variables": names, "transforms": predictors, "burned_var": burned_var,
+        "land_source": f"{land_var} >= {land_threshold}" if land_var else f"{land_from} finite at some step",
         "shape": [T, C, H, W], "dtype": dtype,
         "years": years.tolist(), "step_of_year": steps.tolist(),
         "lat": np.asarray(ds[latname].values, dtype=float).tolist(), "lon": lon,

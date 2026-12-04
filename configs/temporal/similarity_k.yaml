@@ -1,0 +1,7 @@
+# The k training years whose predictors are closest to the test year (2019), without
+# fire labels (wildfire.selection). Cache the scores first:
+#   python scripts/compute_stats.py --year-scores 2018 2019
+base: ../base.yaml
+data:
+  train:
+    years: {strategy: top_score, k: 3, target_year: 2019}

@@ -1,0 +1,6 @@
+# E2: control for E1, random land patches holding as many land pixels as Africa are
+# removed instead. The patches change with --seed: run seeds 0 1 2.
+base: ../base.yaml
+data:
+  train:
+    spatial: {mode: random_removal, region: africa, match: pixels, patch: 16}

@@ -187,8 +187,8 @@ if __name__ == "__main__":
     model = UNet(in_channels=20)
     n_params = sum(p.numel() for p in model.parameters())
     print(f"Parameters: {n_params / 1e6:.2f} M")
-    # The full 1800x3600 grid needs a GPU (or tiled inference); use smaller sizes here.
-    for shape in [(2, 20, 128, 128), (1, 20, 450, 900), (1, 20, 101, 77)]:
+    # Training crop (32), full 1 deg grid (180 x 360), and an odd size to test the padding.
+    for shape in [(2, 20, 32, 32), (1, 20, 180, 360), (1, 20, 101, 77)]:
         with torch.no_grad():
             y = model(torch.randn(*shape))
         assert y.shape == (shape[0], 1, shape[2], shape[3]), y.shape

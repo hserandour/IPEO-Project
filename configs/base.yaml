@@ -1,0 +1,65 @@
+# Settings shared by every experiment. An experiment config starts with
+# `base: ../base.yaml` and overrides only what it changes (dicts merge key by key).
+# Paths are relative to the repository root. Run with scripts/run_experiment.py.
+
+data:                       # wildfire.data.dataset.build_datasets
+  processed_dir: data/processed
+  crop: 32                  # training crop (px); keep train.eval_tile + 2 * eval_overlap equal
+  jitter: true
+  augment: false
+  stats: train_all          # normalisation from all training years, identical across runs
+  features:
+    variables: null         # null = all 8 predictors
+    history: 1
+    history_variables: null
+    add_season: true
+    add_latlon: false
+    use_burned_input: false
+  train:
+    years: {strategy: all}
+    spatial: {mode: all}
+    sampling: {fire_fraction: 0.5, region_balanced: false, region_quota: null}
+    loss_weights: null
+
+model:
+  type: unet                # unet | climatology | persistence | pixel_lgbm
+  channels: [32, 64, 128, 256]
+  norm: group
+  dropout: 0.1
+  final_bias_prior: 0.01
+
+loss:                       # wildfire.losses.build_loss
+  pixel: bce
+  overlap: dice
+  pixel_weight: 1.0
+  overlap_weight: 1.0
+  pos_weight: null          # see data/processed/stats.json for a suggestion; tune on 2018
+
+loader:
+  batch_size: 16
+  num_workers: 4
+
+train:                      # wildfire.train.TrainConfig (same budget for every run)
+  iterations: 20000
+  lr: 0.001
+  weight_decay: 0.0001
+  warmup_iters: 500
+  min_lr_ratio: 0.01
+  grad_clip: 1.0
+  amp: true
+  eval_every: 2000
+  eval_tile: 16
+  eval_overlap: 8
+  selection_region: global
+  log_every: 100
+  wandb_project: null
+
+eval:
+  checkpoint: last          # last = budget-matched comparison; best = diagnostic
+  threshold_mode: global    # global | per_region, always chosen on validation (2018)
+  threshold_region: global
+  criterion: f1
+  n_boot: 200
+  block_size: 4             # bootstrap blocks of 4 steps (~1 month)
+  max_samples: null         # limit evaluated time steps (smoke tests only)
+  save_predictions: false   # write test probability maps next to the checkpoint

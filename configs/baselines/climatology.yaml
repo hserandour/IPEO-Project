@@ -1,0 +1,3 @@
+# Per-pixel, per-step-of-year burn frequency over the training years.
+base: ../base.yaml
+model: {type: climatology, smooth_steps: 1}

@@ -1,0 +1,5 @@
+# E1: Africa removed from the training loss (still seen as context inside crops).
+base: ../base.yaml
+data:
+  train:
+    spatial: {mode: exclude, region: africa}

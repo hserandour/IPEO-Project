@@ -1,0 +1,3 @@
+# Per-pixel LightGBM on the raw predictors, no spatial context; early stopping on 2018.
+base: ../base.yaml
+model: {type: pixel_lgbm, neg_per_pos: 20, num_boost_round: 500}

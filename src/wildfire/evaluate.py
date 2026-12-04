@@ -16,8 +16,9 @@ Workflow
 Baselines go through `evaluate_arrays`, so every method is scored by the same code.
 
 Note on normalisation layers: with GroupNorm the statistics depend on the extent of the
-input. Inference in tiles whose core size is close to the training crop size therefore
-matches training conditions better than one pass over the whole grid.
+input, so the model should see windows of the training crop size at test time too. The
+defaults (core tile 16 + 8 pixels of context on each side = 32-pixel windows) match the
+default training crop of 32; keep `tile + 2 * overlap == crop` if you change the crop.
 """
 
 from __future__ import annotations
@@ -34,25 +35,30 @@ from wildfire.metrics import DEFAULT_BINS, RegionalMetrics
 
 # --------------------------------------------------------------------------- inference
 @torch.no_grad()
-def predict_logits(model, x: torch.Tensor, tile: int = 0, overlap: int = 64) -> torch.Tensor:
+def predict_logits(model, x: torch.Tensor, tile: int = 16, overlap: int = 8) -> torch.Tensor:
     """Logits (H, W) for one input x of shape (1, C, H, W).
 
     tile = 0 runs the whole grid at once. Otherwise the grid is cut into core blocks of
-    `tile` pixels; each block is processed with `overlap` extra pixels of context on every
-    side (clipped at the borders) and only its core is kept. `overlap` should be at least
-    half the receptive field of the model (about 50 pixels for the default U-Net).
+    `tile` pixels; each block is processed in a window of `tile + 2 * overlap` pixels and
+    only its core is kept. At the borders the window is shifted inward rather than cut, so
+    every window has the same size, like the training crops (which are clipped inside the
+    grid the same way). Choose `tile + 2 * overlap` equal to the training crop: the model
+    never saw more context than that during training.
     """
     h, w = x.shape[-2:]
     if tile <= 0 or (h <= tile and w <= tile):
         return model(x)[0, 0]
 
+    win = tile + 2 * overlap
     out = torch.empty((h, w), dtype=torch.float32, device=x.device)
     for y0 in range(0, h, tile):
         y1 = min(y0 + tile, h)
-        ya, yb = max(y0 - overlap, 0), min(y1 + overlap, h)
+        ya = min(max(y0 - overlap, 0), max(h - win, 0))
+        yb = min(ya + win, h)
         for x0 in range(0, w, tile):
             x1 = min(x0 + tile, w)
-            xa, xb = max(x0 - overlap, 0), min(x1 + overlap, w)
+            xa = min(max(x0 - overlap, 0), max(w - win, 0))
+            xb = min(xa + win, w)
             pred = model(x[..., ya:yb, xa:xb])[0, 0].float()
             out[y0:y1, x0:x1] = pred[y0 - ya : y1 - ya, x0 - xa : x1 - xa]
     return out
@@ -68,8 +74,8 @@ def evaluate_model(
     loader,
     regions: dict,
     device=None,
-    tile: int = 512,
-    overlap: int = 64,
+    tile: int = 16,
+    overlap: int = 8,
     n_bins: int = DEFAULT_BINS,
     amp: bool = True,
     max_samples: int | None = None,

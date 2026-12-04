@@ -1,0 +1,5 @@
+# Train on Africa only.
+base: ../base.yaml
+data:
+  train:
+    spatial: {mode: only, region: africa}
