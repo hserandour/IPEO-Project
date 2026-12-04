@@ -101,3 +101,15 @@ python scripts/aggregate_results.py --reference spatial/all   # tables in result
 - Each experiment config inherits `configs/base.yaml` (`base:`) and changes only what it studies. `--set key=value` overrides one value, e.g. a smoke test: `--set train.iterations=200 --set eval.max_samples=4`. `--dry-run` shows the selected years, pixels and channels without training.
 - Spatial: `all` (E0), `no_africa` (E1), `random_removal` (E2, seeds 0 1 2), `region_balanced` (E3), `na_only`, `africa_only`, `finetune_na` (needs `spatial/all` with the same seed first). Temporal: `all_years`, `most_recent_k`, `random_k`, `similarity_k`, `single_year`. Baselines: `climatology`, `persistence`, `pixel_lgbm`.
 - Outputs: checkpoints in `checkpoints/<group>/<experiment>/seed<k>/`, metrics per run in `results/metrics/<group>/<experiment>/seed<k>.csv` (+ `.json` with the resolved config). F1 / IoU thresholds are chosen on 2018 and applied to 2019.
+
+## Notebooks
+
+Open them from `notebooks/` (they import `notebooks/common.py`, which puts `src/` and `scripts/` on the path).
+
+| notebook | needs |
+|---|---|
+| `00_data_exploration`, `01_label_alignment_check` | `data/processed` (and the raw cube for 01) |
+| `02_baselines` | fits the three baselines itself |
+| `03_threshold_and_loss_tuning_2018` | trains its short tuning runs itself (GPU advised) |
+| `04_spatial_analysis`, `05_temporal_analysis` | the `spatial/` or `temporal/` runs in `results/metrics/` |
+| `06_figures_for_report` | E0-E3 runs and checkpoints; writes `results/figures/` |

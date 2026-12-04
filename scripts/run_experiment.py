@@ -328,7 +328,8 @@ def run_baseline(cfg: dict, ds: dict, ckpt_dir: Path) -> dict:
 
 
 # --------------------------------------------------------------------------- main
-def run_one(cfg_path: Path, seed: int, args) -> None:
+def run_one(cfg_path: Path, seed: int, args) -> dict | None:
+    """Run one seed; returns {"rows", "val", "test", ...} (the metric accumulators), None on --dry-run."""
     from wildfire.data.dataset import build_datasets
     from wildfire.evaluate import format_rows, save_rows
 
@@ -347,7 +348,7 @@ def run_one(cfg_path: Path, seed: int, args) -> None:
           f"channels {ds['n_channels']}")
     if args.dry_run:
         print(json.dumps(to_jsonable({"channels": ds["channel_names"], **info}), indent=2))
-        return
+        return None
 
     if kind == "unet":
         res = run_unet(cfg, ds, ckpt_dir, args.eval_only, args.device)
@@ -376,6 +377,7 @@ def run_one(cfg_path: Path, seed: int, args) -> None:
     }
     out_base.with_suffix(".json").write_text(json.dumps(to_jsonable(record), indent=2))
     print(f"[done] {out_base.with_suffix('.csv')}")
+    return {"rows": rows, **res}
 
 
 def main() -> None:

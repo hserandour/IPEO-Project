@@ -117,6 +117,24 @@ def best_index(hist: np.ndarray, criterion: str = "f1") -> int | None:
     return int(np.flatnonzero(score >= best - 1e-12)[-1])
 
 
+def pr_curve(hist: np.ndarray) -> dict[str, np.ndarray]:
+    """Precision, recall, F1 and IoU at every bin threshold, for plotting curves.
+
+    Entry k predicts fire for bins >= k; `threshold[k]` is the matching probability.
+    Precision is NaN where nothing is predicted as fire.
+    """
+    tp, fp = _tails(hist)
+    n_pos, n_bins = tp[0], hist.shape[1]
+    fn = n_pos - tp
+    with np.errstate(divide="ignore", invalid="ignore"):
+        precision = np.where(tp + fp > 0, tp / (tp + fp), np.nan)
+        recall = tp / n_pos if n_pos else np.full_like(tp, np.nan)
+        f1 = np.where(2 * tp + fp + fn > 0, 2 * tp / (2 * tp + fp + fn), 0.0)
+        iou = np.where(tp + fp + fn > 0, tp / (tp + fp + fn), 0.0)
+    threshold = 1.0 / (1.0 + np.exp(-(LOGIT_LO + np.arange(n_bins) * _bin_step(n_bins))))
+    return {"threshold": threshold, "precision": precision, "recall": recall, "f1": f1, "iou": iou}
+
+
 def stat_from_hist(hist: np.ndarray, stat: str, k: int | None = None) -> float:
     if stat == "auprc":
         return auprc(hist)

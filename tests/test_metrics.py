@@ -6,7 +6,7 @@ computations to a small tolerance rather than bit-for-bit.
 import numpy as np
 import pytest
 
-from wildfire.metrics import RegionalMetrics, probs_to_logits
+from wildfire.metrics import RegionalMetrics, pr_curve, prob_to_index, probs_to_logits
 
 
 def summarize(y_true, y_score, mask=None, threshold=0.5, regions=None):
@@ -159,3 +159,18 @@ def test_scores_must_match_the_region_size():
 
     with pytest.raises(ValueError):
         acc.update(np.array([0.2, 0.8, 0.4]), np.array([0, 1, 0]))
+
+
+def test_pr_curve_matches_summary_at_the_same_threshold():
+    rng = np.random.default_rng(0)
+    y = rng.random(500) < 0.1
+    p = np.clip(0.3 * y + rng.random(500) * 0.7, 0.01, 0.99)
+    acc = RegionalMetrics({"global": np.ones(500, dtype=bool)}, from_probs=True)
+    acc.update(p, y)
+    curve = pr_curve(acc.hist("global"))
+    out = acc.summary(threshold=0.4)["global"]
+    k = prob_to_index(0.4)
+
+    for stat in ("precision", "recall", "f1", "iou"):
+        assert curve[stat][k] == pytest.approx(out[stat])
+    assert curve["threshold"][k] == pytest.approx(0.4, abs=1e-3)
