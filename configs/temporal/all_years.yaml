@@ -1,0 +1,5 @@
+# Temporal reference: every training year 2002-2017 (same setup as spatial/all).
+base: ../base.yaml
+data:
+  train:
+    years: {strategy: all}

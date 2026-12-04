@@ -1,0 +1,5 @@
+# k training years drawn at random; the draw changes with --seed (run several seeds).
+base: ../base.yaml
+data:
+  train:
+    years: {strategy: random, k: 3}

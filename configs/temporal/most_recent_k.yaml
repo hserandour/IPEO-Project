@@ -1,0 +1,5 @@
+# The k latest training years (2015-2017).
+base: ../base.yaml
+data:
+  train:
+    years: {strategy: most_recent, k: 3}

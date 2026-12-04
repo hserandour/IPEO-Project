@@ -1,0 +1,3 @@
+# burned[t] (smoothed over a 3 x 3 window) as the forecast of burned[t + 1].
+base: ../base.yaml
+model: {type: persistence, radius: 1}

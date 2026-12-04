@@ -1,0 +1,5 @@
+# E3: all regions, crops drawn with equal shares per continent (then 50 % fire crops).
+base: ../base.yaml
+data:
+  train:
+    sampling: {fire_fraction: 0.5, region_balanced: true, region_quota: null}

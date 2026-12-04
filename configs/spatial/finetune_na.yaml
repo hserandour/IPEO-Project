@@ -1,0 +1,9 @@
+# Start from E0 (spatial/all, same seed) and fine-tune on North America only.
+# Train spatial/all with the same seed first.
+base: na_only.yaml
+init_checkpoint: checkpoints/spatial/all/seed{seed}/last.pt
+train:
+  iterations: 2000
+  lr: 0.0003
+  warmup_iters: 100
+  eval_every: 500
