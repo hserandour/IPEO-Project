@@ -88,6 +88,16 @@ python scripts/download_data.py --only npy   # only the preprocessed tiles (seas
 - `data/raw/seasfire_1deg_subset.zarr`: full SeasFire cube, 1° grid, 8-day steps
 - `data/raw/seas_npy`: preprocessed 20×20 tiles split into train/val/test, plus `countries.geojson`
 
+If Google Drive refuses the download (quota), get the two zips by hand from the links in `moodle_docs/deep_learning_projects.pdf` (p. 8) and unzip them into `data/raw/`.
+
+Then build `data/processed/` (~1.9 GB, needed by every experiment and notebook) from both raw datasets:
+
+```bash
+python scripts/compute_stats.py --year-scores 2018 2019
+```
+
+It writes `predictors.npy`, `burned.npy`, `land.npy`, `time_stats.npz`, `meta.json` (from the cube), `masks.npz` (regions, from `countries.geojson`), `stats.json` and `year_scores.json` (used by `temporal/similarity_k` and notebook 05). Rebuild it rather than copying it between machines, so everyone has identical files.
+
 ## Running experiments
 
 ```bash
