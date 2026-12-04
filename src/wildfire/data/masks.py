@@ -223,6 +223,9 @@ def build_region_masks(
 
 
 def save_masks(path, land, region_ids, regions: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    
     arrays = {"land": np.asarray(land, bool), "region_ids": np.asarray(region_ids, np.int16)}
     arrays.update({f"region_{k}": np.asarray(v, bool) for k, v in regions.items()})
     np.savez_compressed(path, **arrays)
