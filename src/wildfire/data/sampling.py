@@ -47,7 +47,7 @@ def build_crop_index(
     burned,
     train_t,
     valid,
-    crop: int = 128,
+    crop: int = 32,
     region_ids: np.ndarray | None = None,
     min_valid_frac: float = 0.05,
 ) -> CropIndex:

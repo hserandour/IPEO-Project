@@ -55,8 +55,8 @@ class TrainConfig:
     amp: bool = True  # mixed precision, only used on CUDA
     seed: int = 0
     eval_every: int = 2_000
-    eval_tile: int = 512
-    eval_overlap: int = 64
+    eval_tile: int = 16      # tile + 2 * overlap = 32 = training crop (see wildfire.evaluate)
+    eval_overlap: int = 8
     selection_region: str = "global"  # region whose validation AUPRC picks best.pt
     log_every: int = 100
     out_dir: str = "checkpoints/run"

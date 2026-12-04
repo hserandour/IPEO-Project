@@ -5,23 +5,29 @@ vectors of the data cube, masks are (H, W) boolean arrays in the same orientatio
 
 Typical use (after `preprocess_cube` has written `land.npy` and `meta.json`):
 
-    build_and_save_masks("data/processed", "data/raw/continent_mask.nc")
+    build_and_save_masks("data/processed", "data/raw/seas_npy/countries.geojson")
 
 This writes `data/processed/masks.npz` with
     land            (H, W) bool
     region_ids      (H, W) int16, continent code on land pixels, 0 elsewhere
     region_<name>   (H, W) bool for global, africa, north_america, canada
                     (each one already intersected with land)
+    code_names      names of the region_ids codes (code_names[k] = name of code k)
 
-The continent mask supplied with the project has unknown integer codes; they are identified
-from the position of each code (centroid) unless you pass `africa_codes` /
-`north_america_codes`. Check the printed table once with `describe_continent_codes`.
+Project mask: `countries.geojson` (Natural Earth 1:110m, 177 countries), the continent mask
+the project brief provides "to define Africa and North America". Every country polygon is
+rasterised on the grid (a pixel belongs to the polygon holding its centre), and continents
+and Canada are read from the result (`CONTINENT` and `ADMIN` properties). Natural Earth's
+North America includes Mexico, Central America, the Caribbean and Greenland. At 1 deg many
+coastal land pixels have their centre in the sea; they take the country of the nearest
+pixel within `max_fill` pixels (see `masks_from_geojson`).
 
-Canada is not a continent, so it is defined separately, in this order of preference:
+Other continent masks (.nc / .zarr / .npy / .npz with integer codes) still work: the codes
+are identified from the position of each code (centroid) unless you pass `africa_codes` /
+`north_america_codes`. Canada is then defined separately, in this order of preference:
     1. a boolean mask file you provide (`canada_path`, .npy or .npz),
     2. Natural Earth borders via the `regionmask` package (needs internet on first use),
-    3. a coarse built-in polygon, accurate to roughly 0.5-1 degree near borders. This is
-       fine for development; use option 1 or 2 for the final numbers.
+    3. a coarse built-in polygon, accurate to roughly 0.5-1 degree near borders.
 """
 
 from __future__ import annotations
@@ -69,6 +75,105 @@ def polygon_mask(lat, lon, polygon) -> np.ndarray:
             x_int = (xb - xa) * (lat2d - ya) / (yb - ya) + xa
         inside ^= crosses & (lon2d < x_int)
     return inside
+
+
+# --------------------------------------------------------------------------- countries.geojson
+# region_ids codes when the masks come from countries.geojson (0 = no continent / sea).
+CONTINENT_CODES = {
+    "Africa": 1, "Antarctica": 2, "Asia": 3, "Europe": 4,
+    "North America": 5, "Oceania": 6, "South America": 7,
+}
+
+
+def _rings(geometry: dict) -> list:
+    """All rings (outer boundaries and holes) of a GeoJSON Polygon or MultiPolygon."""
+    if geometry["type"] == "Polygon":
+        return list(geometry["coordinates"])
+    if geometry["type"] == "MultiPolygon":
+        return [ring for poly in geometry["coordinates"] for ring in poly]
+    raise ValueError(f"Unsupported geometry type {geometry['type']!r}")
+
+
+def rasterize_countries(path, lat, lon) -> tuple[np.ndarray, list[dict]]:
+    """(H, W) int16 country number (feature index + 1, 0 = no country) and feature properties.
+
+    A pixel belongs to a country when its centre lies inside it. All rings of a feature are
+    combined by even-odd parity, so holes (Lesotho inside South Africa) are respected.
+    Coordinates must be lon / lat in degrees (CRS84), with longitudes in [-180, 180].
+    """
+    features = json.loads(Path(path).read_text())["features"]
+    lat, lon = np.asarray(lat, dtype=float), to_180(lon)
+    ids = np.zeros((len(lat), len(lon)), dtype=np.int16)
+    for k, feature in enumerate(features, start=1):
+        inside = np.zeros(ids.shape, dtype=bool)
+        for ring in _rings(feature["geometry"]):
+            pts = np.asarray(ring, dtype=float)[:, :2]
+            # ray casting only inside the ring's bounding box (much faster)
+            iy = np.flatnonzero((lat >= pts[:, 1].min()) & (lat <= pts[:, 1].max()))
+            ix = np.flatnonzero((lon >= pts[:, 0].min()) & (lon <= pts[:, 0].max()))
+            if iy.size and ix.size:
+                inside[np.ix_(iy, ix)] ^= polygon_mask(lat[iy], lon[ix], pts)
+        ids[inside] = k
+    return ids, [f["properties"] for f in features]
+
+
+def fill_from_nearest(ids: np.ndarray, land: np.ndarray, max_dist: float) -> np.ndarray:
+    """Give land pixels with code 0 the code of the nearest non-zero pixel, if it lies within
+    `max_dist` pixels (Euclidean, in grid pixels; longitude wraps around the dateline)."""
+    from scipy.ndimage import distance_transform_edt
+
+    w = ids.shape[1]
+    pad = min(int(np.ceil(max_dist)), w)
+    ext = np.concatenate([ids[:, w - pad:], ids, ids[:, :pad]], axis=1)
+    dist, (iy, ix) = distance_transform_edt(ext == 0, return_indices=True)
+    nearest, dist = ext[iy, ix][:, pad:pad + w], dist[:, pad:pad + w]
+    fill = np.asarray(land, dtype=bool) & (ids == 0) & (dist <= max_dist)
+    out = ids.copy()
+    out[fill] = nearest[fill]
+    return out
+
+
+def masks_from_geojson(land, lat, lon, path, max_fill: float = 2.0):
+    """Region masks from the project's countries.geojson.
+
+    Args:
+        land: (H, W) bool land mask of the cube.
+        max_fill: land pixels whose centre is in no country (coasts, small islands) take
+            the country of the nearest pixel within this many pixels; farther ones get
+            continent code 0 (still in "global", in no region).
+
+    Returns:
+        regions: {"global", "africa", "north_america", "canada"} bool masks within land;
+            Canada is a subset of North America by construction.
+        region_ids: (H, W) int16 continent code (`CONTINENT_CODES`) on land, 0 elsewhere.
+        info: pixel counts, including land pixels left without a continent.
+    """
+    land = np.asarray(land, dtype=bool)
+    country, props = rasterize_countries(path, lat, lon)
+    centres_in_country = int((land & (country > 0)).sum())
+    country = fill_from_nearest(country, land, max_fill)
+
+    to_continent = np.zeros(len(props) + 1, dtype=np.int16)
+    for k, p in enumerate(props, start=1):
+        to_continent[k] = CONTINENT_CODES.get(p.get("CONTINENT"), 0)
+    region_ids = np.where(land, to_continent[country], 0).astype(np.int16)
+
+    canada_ids = [k for k, p in enumerate(props, start=1) if p.get("ADMIN") == "Canada"]
+    if not canada_ids:
+        raise ValueError(f"No feature with ADMIN == 'Canada' in {path}")
+    regions = {
+        "global": land,
+        "africa": region_ids == CONTINENT_CODES["Africa"],
+        "north_america": region_ids == CONTINENT_CODES["North America"],
+        "canada": land & np.isin(country, canada_ids),
+    }
+    info = {
+        "land_pixels": int(land.sum()),
+        "land_centre_in_a_country": centres_in_country,
+        "land_filled_from_neighbour": int((land & (country > 0)).sum()) - centres_in_country,
+        "land_without_continent": int((land & (region_ids == 0)).sum()),
+    }
+    return regions, region_ids, info
 
 
 # --------------------------------------------------------------------------- land / continents
@@ -222,12 +327,17 @@ def build_region_masks(
     return regions, region_ids
 
 
-def save_masks(path, land, region_ids, regions: dict) -> None:
+def save_masks(path, land, region_ids, regions: dict, code_names: dict[int, str] | None = None) -> None:
+    """code_names: {code: name} of the region_ids codes, stored as `code_names[code]`."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    
     arrays = {"land": np.asarray(land, bool), "region_ids": np.asarray(region_ids, np.int16)}
     arrays.update({f"region_{k}": np.asarray(v, bool) for k, v in regions.items()})
+    if code_names:
+        names = [""] * (max(code_names) + 1)
+        for code, name in code_names.items():
+            names[code] = name
+        arrays["code_names"] = np.asarray(names)
     np.savez_compressed(path, **arrays)
 
 
@@ -246,18 +356,32 @@ def build_and_save_masks(
     north_america_codes=None,
     canada_path=None,
     canada_method: str = "auto",
+    max_fill: float = 2.0,
 ) -> dict[str, np.ndarray]:
-    """Build the masks for a preprocessed cube and write `masks.npz` next to it."""
+    """Build the masks for a preprocessed cube and write `masks.npz` next to it.
+
+    `continent_path` is the project's countries.geojson (recommended; see
+    `masks_from_geojson`, which uses `max_fill`) or an integer continent raster (.nc, .zarr,
+    .npy, .npz), for which the other arguments apply.
+    """
     processed_dir = Path(processed_dir)
     meta = json.loads((processed_dir / "meta.json").read_text())
     lat, lon = np.asarray(meta["lat"]), np.asarray(meta["lon"])
     land = np.load(processed_dir / "land.npy")
-    cont, c_lat, c_lon = load_continent_mask(continent_path, continent_variable)
-    cont = align_to_grid(cont, c_lat, c_lon, lat, lon)
-    regions, region_ids = build_region_masks(
-        land, cont, lat, lon, africa_codes, north_america_codes, canada_path, canada_method
-    )
-    save_masks(processed_dir / "masks.npz", land, region_ids, regions)
+    code_names = None
+    if Path(continent_path).suffix.lower() in (".geojson", ".json"):
+        regions, region_ids, info = masks_from_geojson(land, lat, lon, continent_path, max_fill)
+        code_names = {code: name for name, code in CONTINENT_CODES.items()}
+        print(f"land pixels: {info['land_pixels']:,d}, filled from a neighbour: "
+              f"{info['land_filled_from_neighbour']:,d}, without continent: "
+              f"{info['land_without_continent']:,d}")
+    else:
+        cont, c_lat, c_lon = load_continent_mask(continent_path, continent_variable)
+        cont = align_to_grid(cont, c_lat, c_lon, lat, lon)
+        regions, region_ids = build_region_masks(
+            land, cont, lat, lon, africa_codes, north_america_codes, canada_path, canada_method
+        )
+    save_masks(processed_dir / "masks.npz", land, region_ids, regions, code_names)
     for name, m in regions.items():
         print(f"{name:>14s}: {int(m.sum()):>9,d} pixels")
     return regions

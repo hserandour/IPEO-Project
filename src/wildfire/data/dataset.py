@@ -17,7 +17,7 @@ history > 1); the target is burned[t + 1]. Burned area is NOT an input unless
 
 Config (all keys optional)
 --------------------------
-crop: 128                 # crop size in pixels
+crop: 32                  # crop size in pixels (32 deg on the 1 deg 180 x 360 grid)
 jitter: true              # random shift of the crop inside its cell
 augment: false            # random flips (leave off if add_latlon is true)
 features:
@@ -263,7 +263,7 @@ def build_datasets(processed_dir, cfg: dict | None = None) -> dict:
     features = FeatureBuilder(data, data.normalizer(stats_t), **cfg.get("features", {}))
 
     # sampling and loss weights
-    crop = cfg.get("crop", 128)
+    crop = cfg.get("crop", 32)
     index = build_crop_index(data.burned, train_t, train_mask, crop, data.region_ids)
     samp = tr.get("sampling", {})
     weights = make_sample_weights(index, samp.get("fire_fraction"), samp.get("region_balanced", False),
