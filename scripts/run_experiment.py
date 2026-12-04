@@ -97,7 +97,9 @@ def apply_override(cfg: dict, item: str) -> None:
     node = cfg
     *parents, leaf = key.split(".")
     for k in parents:
-        node = node.setdefault(k, {})
+        if not isinstance(node.get(k), dict):  # missing or null in the config
+            node[k] = {}
+        node = node[k]
     node[leaf] = yaml.safe_load(raw)
 
 
@@ -199,11 +201,12 @@ def run_unet(cfg: dict, ds: dict, ckpt_dir: Path, eval_only: bool, device: str |
     from wildfire.evaluate import evaluate_model, predict_logits
     from wildfire.losses import build_loss
     from wildfire.models.unet import build_unet
-    from wildfire.train import TrainConfig, load_checkpoint, make_train_loader, train
+    from wildfire.train import TrainConfig, load_checkpoint, make_train_loader, seed_everything, train
 
     seed, ecfg, lcfg = cfg["seed"], cfg.get("eval", {}), cfg.get("loader", {})
     num_workers = lcfg.get("num_workers", 4)
     mcfg = {k: v for k, v in cfg.get("model", {}).items() if k != "type"}
+    seed_everything(seed)  # before building: the initial weights depend on the seed too
     model = build_unet({**mcfg, "in_channels": ds["n_channels"]})
     n_params = sum(p.numel() for p in model.parameters())
 
