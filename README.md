@@ -20,6 +20,7 @@ IPEO-Project/
 │       ├── most_recent_k.yaml
 │       ├── random_k.yaml
 │       ├── similarity_k.yaml
+│       ├── similarity_k_2018.yaml
 │       └── single_year.yaml
 │
 ├── data/                      # gitignored (keep only .gitkeep + README)
@@ -102,14 +103,29 @@ It writes `predictors.npy`, `burned.npy`, `land.npy`, `time_stats.npz`, `meta.js
 
 ```bash
 python scripts/compute_stats.py --year-scores 2018 2019   # data/processed, masks, stats.json, year scores
-python scripts/run_experiment.py --config configs/spatial/all.yaml --seed 0
-python scripts/run_experiment.py --config configs/spatial/random_removal.yaml --seed 0 1 2
-python scripts/run_experiment.py --config configs/baselines/climatology.yaml
+
+# Spatial (notebooks 04, 06). spatial/all must come before finetune_na (it starts from its checkpoint).
+for c in all no_africa random_removal region_balanced na_only africa_only finetune_na; do
+  python scripts/run_experiment.py --config configs/spatial/$c.yaml --seed 0 1 2
+done
+
+# Temporal (notebook 05)
+for c in all_years most_recent_k random_k similarity_k similarity_k_2018 single_year; do
+  python scripts/run_experiment.py --config configs/temporal/$c.yaml --seed 0 1 2
+done
+
+# Baselines (notebook 02 refits them itself)
+for c in climatology persistence pixel_lgbm; do
+  python scripts/run_experiment.py --config configs/baselines/$c.yaml
+done
+
 python scripts/aggregate_results.py --reference spatial/all   # tables in results/summary/
 ```
 
+Every run needs 3 seeds for a mean ± std. Seed 0 alone is enough for the notebooks to run, except `random_removal` and `random_k`, whose spread over seeds is the control, so they need seeds 0 1 2. The notebooks call `aggregate_results.py --group <group>`, which stops if that group has no run yet.
+
 - Each experiment config inherits `configs/base.yaml` (`base:`) and changes only what it studies. `--set key=value` overrides one value, e.g. a smoke test: `--set train.iterations=200 --set eval.max_samples=4`. `--dry-run` shows the selected years, pixels and channels without training.
-- Spatial: `all` (E0), `no_africa` (E1), `random_removal` (E2, seeds 0 1 2), `region_balanced` (E3), `na_only`, `africa_only`, `finetune_na` (needs `spatial/all` with the same seed first). Temporal: `all_years`, `most_recent_k`, `random_k`, `similarity_k`, `single_year`. Baselines: `climatology`, `persistence`, `pixel_lgbm`.
+- Spatial: `all` (E0), `no_africa` (E1), `random_removal` (E2, seeds 0 1 2), `region_balanced` (E3), `na_only`, `africa_only`, `finetune_na` (needs `spatial/all` with the same seed first). Temporal: `all_years`, `most_recent_k`, `random_k`, `similarity_k` (years closest to 2019, the test year), `similarity_k_2018` (years closest to 2018: the validation check of the rule), `single_year`. Baselines: `climatology`, `persistence`, `pixel_lgbm`.
 - Outputs: checkpoints in `checkpoints/<group>/<experiment>/seed<k>/`, metrics per run in `results/metrics/<group>/<experiment>/seed<k>.csv` (+ `.json` with the resolved config). F1 / IoU thresholds are chosen on 2018 and applied to 2019.
 
 ## Notebooks

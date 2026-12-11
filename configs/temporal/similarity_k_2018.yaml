@@ -1,0 +1,9 @@
+# similarity_k designed on the validation year: the k training years whose predictors are
+# closest to 2018 (no fire labels). Its val (2018) score is the one that tells whether the
+# similarity rule works; its test (2019) score is only a reference, since the years were
+# not chosen for 2019 (that is similarity_k). Needs:
+#   python scripts/compute_stats.py --year-scores 2018 2019
+base: ../base.yaml
+data:
+  train:
+    years: {strategy: top_score, k: 3, target_year: 2018}
