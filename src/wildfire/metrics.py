@@ -85,10 +85,17 @@ def auroc(hist: np.ndarray) -> float:
 
 
 def scores_at(hist: np.ndarray, k: int) -> dict[str, float]:
-    """Precision, recall, F1 and IoU of the fire class when predicting fire for bins >= k."""
+    """Precision, recall, F1 and IoU of the fire class when predicting fire for bins >= k.
+
+    Without any fire pixel recall, F1 and IoU are undefined: NaN (like AUPRC), so a region
+    with no fire is left out of seed means instead of counting as a score of 0.
+    """
     tp, fp = _tails(hist)
     tp_k, fp_k = tp[k], fp[k]
     fn_k = tp[0] - tp_k
+    if tp[0] == 0:
+        nan = float("nan")
+        return {"precision": 0.0 if fp_k > 0 else nan, "recall": nan, "f1": nan, "iou": nan}
     safe = lambda a, b: float(a / b) if b > 0 else 0.0  # noqa: E731
     return {
         "precision": safe(tp_k, tp_k + fp_k),

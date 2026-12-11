@@ -72,6 +72,20 @@ def test_regions_only_count_their_own_pixels():
     assert out["global"]["n_pixels"] == 4
 
 
+def test_region_without_fire_has_undefined_scores():
+    y_true = np.array([1, 0, 0, 0])
+    y_score = np.array([0.9, 0.1, 0.9, 0.1])
+    first = np.array([True, True, False, False])
+    regions = {"global": np.ones(4, dtype=bool), "first": first, "no_fire": ~first}
+
+    out = summarize(y_true, y_score, regions=regions)["no_fire"]
+
+    assert out["n_fire"] == 0
+    for key in ("auprc", "recall", "f1", "iou"):
+        assert np.isnan(out[key])
+    assert out["precision"] == pytest.approx(0.0)  # it predicted fire where there was none
+
+
 def test_threshold_changes_binary_metrics():
     y_true = [0, 1, 1, 0]
     y_score = [0.4, 0.6, 0.8, 0.7]

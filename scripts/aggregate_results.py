@@ -116,6 +116,11 @@ def main() -> None:
 
     rows = read_runs(args.input, args.group)
     if not rows:
+        if args.group:
+            groups = sorted({p.relative_to(args.input).parts[0] for p in args.input.rglob("seed*.csv")})
+            sys.exit(f"No run of group {args.group!r} under {args.input} (groups with runs: "
+                     f"{', '.join(groups) or 'none'}). Run scripts/run_experiment.py --config "
+                     f"configs/{args.group}/<experiment>.yaml first (see README, Running experiments).")
         sys.exit(f"No run CSV under {args.input}. Run scripts/run_experiment.py first.")
     args.out.mkdir(parents=True, exist_ok=True)
 
