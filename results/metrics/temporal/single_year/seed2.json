@@ -1,0 +1,288 @@
+{
+  "experiment": "single_year",
+  "group": "temporal",
+  "model": "unet",
+  "seed": 2,
+  "config_file": "configs/temporal/single_year.yaml",
+  "git": "d59c894",
+  "finished": "2026-12-13 03:40:55",
+  "config": {
+    "data": {
+      "processed_dir": "data/processed",
+      "crop": 32,
+      "jitter": true,
+      "augment": false,
+      "stats": "train_all",
+      "features": {
+        "variables": null,
+        "history": 1,
+        "history_variables": null,
+        "add_season": true,
+        "add_latlon": false,
+        "use_burned_input": false
+      },
+      "train": {
+        "years": {
+          "strategy": "most_recent",
+          "k": 1,
+          "seed": 2
+        },
+        "spatial": {
+          "mode": "all",
+          "seed": 2
+        },
+        "sampling": {
+          "fire_fraction": 0.5,
+          "region_balanced": false,
+          "region_quota": null
+        },
+        "loss_weights": null,
+        "seed": 2
+      }
+    },
+    "model": {
+      "type": "unet",
+      "channels": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "norm": "group",
+      "dropout": 0.1,
+      "final_bias_prior": 0.01
+    },
+    "loss": {
+      "pixel": "bce",
+      "overlap": "dice",
+      "pixel_weight": 1.0,
+      "overlap_weight": 1.0,
+      "pos_weight": null
+    },
+    "loader": {
+      "batch_size": 16,
+      "num_workers": 4
+    },
+    "train": {
+      "iterations": 20000,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "warmup_iters": 500,
+      "min_lr_ratio": 0.01,
+      "grad_clip": 1.0,
+      "amp": true,
+      "eval_every": 2000,
+      "eval_tile": 16,
+      "eval_overlap": 8,
+      "selection_region": "global",
+      "log_every": 100,
+      "wandb_project": null,
+      "seed": 2
+    },
+    "eval": {
+      "checkpoint": "last",
+      "threshold_mode": "global",
+      "threshold_region": "global",
+      "criterion": "f1",
+      "n_boot": 200,
+      "block_size": 4,
+      "max_samples": null,
+      "save_predictions": false
+    },
+    "name": "single_year",
+    "group": "temporal",
+    "seed": 2
+  },
+  "data_info": {
+    "train_years": [
+      2017
+    ],
+    "n_train_steps": 45,
+    "n_crops": 1800,
+    "n_val_steps": 45,
+    "n_test_steps": 45,
+    "mode": "all",
+    "region": null,
+    "match": "pixels",
+    "seed": 2,
+    "land_pixels": 18923,
+    "train_pixels": 18923,
+    "removed_fraction": 0.0,
+    "pixels_per_region": {
+      "global": 18923,
+      "africa": 2761,
+      "north_america": 4652,
+      "canada": 2199
+    },
+    "fire_kept_fraction": 1.0,
+    "fire_per_region": {
+      "global": 76908,
+      "africa": 25388,
+      "north_america": 8259,
+      "canada": 1632
+    }
+  },
+  "channels": [
+    "t2m_mean",
+    "vpd",
+    "rel_hum",
+    "tp",
+    "ws10",
+    "mslp",
+    "ndvi",
+    "pop_dens",
+    "season_sin",
+    "season_cos"
+  ],
+  "timings": {
+    "train_sec": 3451.7247920036316,
+    "eval_sec": 119.39696788787842
+  },
+  "n_params": 1950305,
+  "checkpoint": "checkpoints/temporal/single_year/seed2/last.pt",
+  "checkpoint_step": 20000,
+  "train_summary": {
+    "best_step": 20000,
+    "best_val_auprc": 0.6654032473047854,
+    "last_path": "/Users/martinlemaire/Documents/IPEO/IPEO-Project/checkpoints/temporal/single_year/seed2/last.pt",
+    "best_path": "/Users/martinlemaire/Documents/IPEO/IPEO-Project/checkpoints/temporal/single_year/seed2/best.pt"
+  },
+  "rows": [
+    {
+      "split": "val",
+      "region": "global",
+      "n_pixels": 851535,
+      "n_fire": 74579,
+      "base_rate": 0.08758183750521117,
+      "auprc": 0.6654032473047854,
+      "auprc_lift": 7.59750270442994,
+      "auroc": 0.9317273023896548,
+      "threshold": 0.41970122771085155,
+      "precision": 0.6308378887969507,
+      "recall": 0.6235803644457555,
+      "f1": 0.6271881321645314,
+      "iou": 0.4568638623101558,
+      "auprc_ci_low": 0.638685223645288,
+      "auprc_ci_high": 0.6897819480987024
+    },
+    {
+      "split": "val",
+      "region": "africa",
+      "n_pixels": 124245,
+      "n_fire": 25914,
+      "base_rate": 0.20857177351201256,
+      "auprc": 0.8584772875637124,
+      "auprc_lift": 4.115980188058711,
+      "auroc": 0.9528602531377186,
+      "threshold": 0.41970122771085155,
+      "precision": 0.7873521417907591,
+      "recall": 0.7937022458902524,
+      "f1": 0.7905144416472895,
+      "iou": 0.6535956020210366,
+      "auprc_ci_low": 0.8241129317947428,
+      "auprc_ci_high": 0.8867808178732711
+    },
+    {
+      "split": "val",
+      "region": "north_america",
+      "n_pixels": 209340,
+      "n_fire": 7342,
+      "base_rate": 0.0350721314607815,
+      "auprc": 0.4151871040239945,
+      "auprc_lift": 11.83809157673427,
+      "auroc": 0.9288072018206328,
+      "threshold": 0.41970122771085155,
+      "precision": 0.46775991084222257,
+      "recall": 0.4001634432034868,
+      "f1": 0.4313293694487264,
+      "iou": 0.2749649040711277,
+      "auprc_ci_low": 0.28371527577123024,
+      "auprc_ci_high": 0.5489097441093722
+    },
+    {
+      "split": "val",
+      "region": "canada",
+      "n_pixels": 98955,
+      "n_fire": 1310,
+      "base_rate": 0.013238340659895912,
+      "auprc": 0.14237445549832428,
+      "auprc_lift": 10.754705529646321,
+      "auroc": 0.9268909068095638,
+      "threshold": 0.41970122771085155,
+      "precision": 0.24521072796934865,
+      "recall": 0.1465648854961832,
+      "f1": 0.18346870520783565,
+      "iou": 0.10099947396107312,
+      "auprc_ci_low": 0.08073769382839988,
+      "auprc_ci_high": 0.1888036300330703
+    },
+    {
+      "split": "test",
+      "region": "global",
+      "n_pixels": 851535,
+      "n_fire": 79546,
+      "base_rate": 0.09341483321296247,
+      "auprc": 0.6624949811813735,
+      "auprc_lift": 7.091967714282062,
+      "auroc": 0.9257553319503661,
+      "threshold": 0.41970122771085155,
+      "precision": 0.6452651774701932,
+      "recall": 0.591921655394363,
+      "f1": 0.6174434157727714,
+      "iou": 0.4465954036289137,
+      "auprc_ci_low": 0.6394418409879886,
+      "auprc_ci_high": 0.688324524039169
+    },
+    {
+      "split": "test",
+      "region": "africa",
+      "n_pixels": 124245,
+      "n_fire": 25625,
+      "base_rate": 0.20624572417401102,
+      "auprc": 0.8577478584624985,
+      "auprc_lift": 4.158863714133585,
+      "auroc": 0.9516309033441986,
+      "threshold": 0.41970122771085155,
+      "precision": 0.7858958814096296,
+      "recall": 0.7841170731707318,
+      "f1": 0.7850054696046257,
+      "iou": 0.6460979452715522,
+      "auprc_ci_low": 0.8131777614318692,
+      "auprc_ci_high": 0.8975947944970716
+    },
+    {
+      "split": "test",
+      "region": "north_america",
+      "n_pixels": 209340,
+      "n_fire": 7282,
+      "base_rate": 0.03478551638482851,
+      "auprc": 0.4180472888359499,
+      "auprc_lift": 12.017854908667639,
+      "auroc": 0.923849517128457,
+      "threshold": 0.41970122771085155,
+      "precision": 0.4596608020288477,
+      "recall": 0.39824224114254325,
+      "f1": 0.42675299830770363,
+      "iou": 0.2712561968010476,
+      "auprc_ci_low": 0.2875300294999426,
+      "auprc_ci_high": 0.5384574750277882
+    },
+    {
+      "split": "test",
+      "region": "canada",
+      "n_pixels": 98955,
+      "n_fire": 929,
+      "base_rate": 0.009388105704613209,
+      "auprc": 0.07174876149771077,
+      "auprc_lift": 7.642517431653357,
+      "auroc": 0.9021862721906537,
+      "threshold": 0.41970122771085155,
+      "precision": 0.10294117647058823,
+      "recall": 0.07534983853606028,
+      "f1": 0.0870105655686762,
+      "iou": 0.04548408057179987,
+      "auprc_ci_low": 0.04929490809594875,
+      "auprc_ci_high": 0.092459621219782
+    }
+  ]
+}

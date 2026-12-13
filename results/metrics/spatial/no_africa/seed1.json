@@ -1,0 +1,303 @@
+{
+  "experiment": "no_africa",
+  "group": "spatial",
+  "model": "unet",
+  "seed": 1,
+  "config_file": "configs/spatial/no_africa.yaml",
+  "git": "d59c894",
+  "finished": "2026-12-11 20:12:01",
+  "config": {
+    "data": {
+      "processed_dir": "data/processed",
+      "crop": 32,
+      "jitter": true,
+      "augment": false,
+      "stats": "train_all",
+      "features": {
+        "variables": null,
+        "history": 1,
+        "history_variables": null,
+        "add_season": true,
+        "add_latlon": false,
+        "use_burned_input": false
+      },
+      "train": {
+        "years": {
+          "strategy": "all",
+          "seed": 1
+        },
+        "spatial": {
+          "mode": "exclude",
+          "region": "africa",
+          "seed": 1
+        },
+        "sampling": {
+          "fire_fraction": 0.5,
+          "region_balanced": false,
+          "region_quota": null
+        },
+        "loss_weights": null,
+        "seed": 1
+      }
+    },
+    "model": {
+      "type": "unet",
+      "channels": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "norm": "group",
+      "dropout": 0.1,
+      "final_bias_prior": 0.01
+    },
+    "loss": {
+      "pixel": "bce",
+      "overlap": "dice",
+      "pixel_weight": 1.0,
+      "overlap_weight": 1.0,
+      "pos_weight": null
+    },
+    "loader": {
+      "batch_size": 16,
+      "num_workers": 4
+    },
+    "train": {
+      "iterations": 20000,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "warmup_iters": 500,
+      "min_lr_ratio": 0.01,
+      "grad_clip": 1.0,
+      "amp": true,
+      "eval_every": 2000,
+      "eval_tile": 16,
+      "eval_overlap": 8,
+      "selection_region": "global",
+      "log_every": 100,
+      "wandb_project": null,
+      "seed": 1
+    },
+    "eval": {
+      "checkpoint": "last",
+      "threshold_mode": "global",
+      "threshold_region": "global",
+      "criterion": "f1",
+      "n_boot": 200,
+      "block_size": 4,
+      "max_samples": null,
+      "save_predictions": false
+    },
+    "name": "no_africa",
+    "group": "spatial",
+    "seed": 1
+  },
+  "data_info": {
+    "train_years": [
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017
+    ],
+    "n_train_steps": 735,
+    "n_crops": 27195,
+    "n_val_steps": 45,
+    "n_test_steps": 45,
+    "mode": "exclude",
+    "region": "africa",
+    "match": "pixels",
+    "seed": 1,
+    "land_pixels": 18923,
+    "train_pixels": 16162,
+    "removed_fraction": 0.14590709718332184,
+    "pixels_per_region": {
+      "global": 16162,
+      "africa": 0,
+      "north_america": 4652,
+      "canada": 2199
+    },
+    "fire_kept_fraction": 0.6606776737949518,
+    "fire_per_region": {
+      "global": 864247,
+      "africa": 0,
+      "north_america": 122396,
+      "canada": 20550
+    }
+  },
+  "channels": [
+    "t2m_mean",
+    "vpd",
+    "rel_hum",
+    "tp",
+    "ws10",
+    "mslp",
+    "ndvi",
+    "pop_dens",
+    "season_sin",
+    "season_cos"
+  ],
+  "timings": {
+    "train_sec": 3341.565185070038,
+    "eval_sec": 119.52276110649109
+  },
+  "n_params": 1950305,
+  "checkpoint": "checkpoints/spatial/no_africa/seed1/last.pt",
+  "checkpoint_step": 20000,
+  "train_summary": {
+    "best_step": 18000,
+    "best_val_auprc": 0.5608744992890142,
+    "last_path": "/Users/martinlemaire/Documents/IPEO/IPEO-Project/checkpoints/spatial/no_africa/seed1/last.pt",
+    "best_path": "/Users/martinlemaire/Documents/IPEO/IPEO-Project/checkpoints/spatial/no_africa/seed1/best.pt"
+  },
+  "rows": [
+    {
+      "split": "val",
+      "region": "global",
+      "n_pixels": 851535,
+      "n_fire": 74579,
+      "base_rate": 0.08758183750521117,
+      "auprc": 0.5587773114519103,
+      "auprc_lift": 6.380059237951736,
+      "auroc": 0.9115572753593383,
+      "threshold": 0.19861073488544284,
+      "precision": 0.4943567345938297,
+      "recall": 0.5949395942557556,
+      "f1": 0.5400043813742911,
+      "iou": 0.3698671245894533,
+      "auprc_ci_low": 0.517385338297758,
+      "auprc_ci_high": 0.5895466626495512
+    },
+    {
+      "split": "val",
+      "region": "africa",
+      "n_pixels": 124245,
+      "n_fire": 25914,
+      "base_rate": 0.20857177351201256,
+      "auprc": 0.5943316559204161,
+      "auprc_lift": 2.849530623980555,
+      "auroc": 0.833223632157531,
+      "threshold": 0.19861073488544284,
+      "precision": 0.6088953098395335,
+      "recall": 0.45539090838928764,
+      "f1": 0.5210729661110498,
+      "iou": 0.3523317609124022,
+      "auprc_ci_low": 0.48848680672473055,
+      "auprc_ci_high": 0.6803901672114513
+    },
+    {
+      "split": "val",
+      "region": "north_america",
+      "n_pixels": 209340,
+      "n_fire": 7342,
+      "base_rate": 0.0350721314607815,
+      "auprc": 0.44730559447328166,
+      "auprc_lift": 12.753875394584144,
+      "auroc": 0.9364613848568087,
+      "threshold": 0.19861073488544284,
+      "precision": 0.4186920277092873,
+      "recall": 0.485698719694906,
+      "f1": 0.4497130966643546,
+      "iou": 0.2900837875213536,
+      "auprc_ci_low": 0.30883868859348695,
+      "auprc_ci_high": 0.5683834881140659
+    },
+    {
+      "split": "val",
+      "region": "canada",
+      "n_pixels": 98955,
+      "n_fire": 1310,
+      "base_rate": 0.013238340659895912,
+      "auprc": 0.13831003308609327,
+      "auprc_lift": 10.447686506896458,
+      "auroc": 0.936976780274706,
+      "threshold": 0.19861073488544284,
+      "precision": 0.19895833333333332,
+      "recall": 0.14580152671755725,
+      "f1": 0.1682819383259912,
+      "iou": 0.09187109187109187,
+      "auprc_ci_low": 0.09824025887915805,
+      "auprc_ci_high": 0.19684107726769068
+    },
+    {
+      "split": "test",
+      "region": "global",
+      "n_pixels": 851535,
+      "n_fire": 79546,
+      "base_rate": 0.09341483321296247,
+      "auprc": 0.5796593926468094,
+      "auprc_lift": 6.205217872897454,
+      "auroc": 0.9108851804749438,
+      "threshold": 0.19861073488544284,
+      "precision": 0.5129350335512547,
+      "recall": 0.5977170442259825,
+      "f1": 0.5520901068276823,
+      "iou": 0.38130142589058014,
+      "auprc_ci_low": 0.5382429689935698,
+      "auprc_ci_high": 0.6148240581225306
+    },
+    {
+      "split": "test",
+      "region": "africa",
+      "n_pixels": 124245,
+      "n_fire": 25625,
+      "base_rate": 0.20624572417401102,
+      "auprc": 0.5845913015894085,
+      "auprc_lift": 2.834440829891749,
+      "auroc": 0.8293472842296868,
+      "threshold": 0.19861073488544284,
+      "precision": 0.6036849895370796,
+      "recall": 0.46158048780487804,
+      "f1": 0.5231544959971692,
+      "iou": 0.3542377957472297,
+      "auprc_ci_low": 0.4866006122305383,
+      "auprc_ci_high": 0.6734566389993724
+    },
+    {
+      "split": "test",
+      "region": "north_america",
+      "n_pixels": 209340,
+      "n_fire": 7282,
+      "base_rate": 0.03478551638482851,
+      "auprc": 0.48416096796993524,
+      "auprc_lift": 13.918464300305718,
+      "auroc": 0.9387629475204948,
+      "threshold": 0.19861073488544284,
+      "precision": 0.41949491486687235,
+      "recall": 0.5041197473221642,
+      "f1": 0.4579305183059939,
+      "iou": 0.296958420967481,
+      "auprc_ci_low": 0.35934775811128056,
+      "auprc_ci_high": 0.6130246228964024
+    },
+    {
+      "split": "test",
+      "region": "canada",
+      "n_pixels": 98955,
+      "n_fire": 929,
+      "base_rate": 0.009388105704613209,
+      "auprc": 0.11007685204598867,
+      "auprc_lift": 11.725139821540159,
+      "auroc": 0.9231628251260069,
+      "threshold": 0.19861073488544284,
+      "precision": 0.1709577754891864,
+      "recall": 0.17868675995694294,
+      "f1": 0.17473684210526316,
+      "iou": 0.09573241061130335,
+      "auprc_ci_low": 0.05911198319323975,
+      "auprc_ci_high": 0.15299994720815271
+    }
+  ]
+}

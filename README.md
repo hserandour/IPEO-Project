@@ -73,10 +73,11 @@ IPEO-Project/
 │
 ├── results/
 │   ├── metrics/               # small CSV/JSON per run (committed)
-│   └── figures/
+│   └── summary/               # tables over seeds (aggregate_results.py, committed)
 │
-├── checkpoints/               # gitignored
-└── report/                    # LaTeX or markdown, final figures
+├── checkpoints/               # gitignored, except the two notebook 06 re-evaluates
+└── report/                    # report.tex; figures/ holds the figures and tables of notebook 06
+
 ## Data
 
 The data is not in git (`data/` is gitignored). To download it into `data/raw/` (~2.3 GB):
@@ -132,10 +133,10 @@ Every run needs 3 seeds for a mean ± std. Seed 0 alone is enough for the notebo
 
 Open them from `notebooks/` (they import `notebooks/common.py`, which puts `src/` and `scripts/` on the path).
 
-| notebook | needs |
-|---|---|
-| `00_data_exploration`, `01_label_alignment_check` | `data/processed` (and the raw cube for 01) |
-| `02_baselines` | fits the three baselines itself |
-| `03_threshold_and_loss_tuning_2018` | trains its short tuning runs itself (GPU advised) |
-| `04_spatial_analysis`, `05_temporal_analysis` | the `spatial/` or `temporal/` runs in `results/metrics/` |
-| `06_figures_for_report` | E0-E3 runs and checkpoints; writes `results/figures/` |
+| notebook                                              | needs                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| `00_data_exploration`, `01_label_alignment_check` | `data/processed` (and the raw cube for 01)                   |
+| `02_baselines`                                      | fits the three baselines itself                                |
+| `03_threshold_and_loss_tuning_2018`                 | trains its short tuning runs itself (GPU advised)              |
+| `04_spatial_analysis`, `05_temporal_analysis`     | the `spatial/` or `temporal/` runs in `results/metrics/` |
+| `06_figures_for_report`                             | all runs, seed-0 checkpoints of E0 and E1; writes `report/figures/` |
