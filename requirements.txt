@@ -1,8 +1,11 @@
-numpy
-scipy
-torch
-lightgbm
-matplotlib
-xarray
-zarr
-pyyaml
+# Python 3.12; versions used for the final runs in comments
+numpy        # 2.5
+scipy        # 1.18
+torch        # 2.15 (CUDA, Apple MPS or CPU)
+lightgbm     # 4.7
+matplotlib   # 3.11
+xarray       # 2026.12 (reading the SeasFire cube)
+zarr         # 3.4
+pyyaml       # 6.0
+ipykernel    # notebooks (run them from VS Code or Jupyter with this environment)
+pytest       # tests/

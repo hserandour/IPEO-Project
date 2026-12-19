@@ -11,7 +11,7 @@
 | spatial/no_africa/unet | -0.134 | -0.327 | +0.011 | +0.004 |
 | spatial/random_removal/unet | -0.027 | -0.015 | -0.021 | -0.011 |
 | spatial/region_balanced/unet | +0.008 | +0.010 | +0.003 | -0.005 |
-| temporal/all_years/unet | +0.000 | +0.000 | +0.000 | +0.000 |
+| temporal/all_years/unet | +0.000 | +0.000 | -0.000 | -0.000 |
 | temporal/most_recent_k/unet | -0.001 | +0.005 | +0.000 | +0.007 |
 | temporal/random_k/unet | -0.020 | -0.007 | -0.019 | -0.007 |
 | temporal/similarity_k/unet | -0.006 | +0.002 | -0.029 | -0.023 |

@@ -4,8 +4,8 @@
   "model": "climatology",
   "seed": 0,
   "config_file": "configs/baselines/climatology.yaml",
-  "git": "d59c894-dirty",
-  "finished": "2026-12-13 12:49:34",
+  "git": "f73cef8-dirty",
+  "finished": "2026-12-19 14:34:24",
   "config": {
     "data": {
       "processed_dir": "data/processed",
@@ -48,7 +48,7 @@
     },
     "loader": {
       "batch_size": 16,
-      "num_workers": 0
+      "num_workers": 4
     },
     "train": {
       "iterations": 20000,
@@ -141,8 +141,19 @@
     "season_cos"
   ],
   "timings": {
-    "fit_predict_sec": 0.031710147857666016,
-    "eval_sec": 0.20180416107177734
+    "fit_predict_sec": 0.039723873138427734,
+    "fit_sec": 0.029570817947387695,
+    "predict_sec": {
+      "val": 0.00048422813415527344,
+      "test": 0.0006132125854492188,
+      "train": 0.00904989242553711
+    },
+    "n_steps": {
+      "val": 45,
+      "test": 45,
+      "train": 735
+    },
+    "eval_sec": 1.7122821807861328
   },
   "rows": [
     {
@@ -280,6 +291,74 @@
       "iou": 0.038461538461538464,
       "auprc_ci_low": 0.06841423646521295,
       "auprc_ci_high": 0.15182927696208945
+    },
+    {
+      "split": "train",
+      "region": "global",
+      "n_pixels": 13908405,
+      "n_fire": 1308122,
+      "base_rate": 0.09405262501343611,
+      "auprc": 0.8033155681484542,
+      "auprc_lift": 8.54112862914453,
+      "auroc": 0.9688457599955986,
+      "threshold": 0.40660936316730634,
+      "precision": 0.752314105631306,
+      "recall": 0.6682801757022663,
+      "f1": 0.7078116662874687,
+      "iou": 0.547762000182965,
+      "auprc_ci_low": 0.7972612834045536,
+      "auprc_ci_high": 0.8080248228617409
+    },
+    {
+      "split": "train",
+      "region": "africa",
+      "n_pixels": 2029335,
+      "n_fire": 443875,
+      "base_rate": 0.21872928816582773,
+      "auprc": 0.9340361213429872,
+      "auprc_lift": 4.270283733721365,
+      "auroc": 0.9778379354928038,
+      "threshold": 0.40660936316730634,
+      "precision": 0.844270382648761,
+      "recall": 0.8462675302731625,
+      "f1": 0.8452677767776777,
+      "iou": 0.7320032816083778,
+      "auprc_ci_low": 0.9282280815191397,
+      "auprc_ci_high": 0.9386682227789682
+    },
+    {
+      "split": "train",
+      "region": "north_america",
+      "n_pixels": 3419220,
+      "n_fire": 122396,
+      "base_rate": 0.03579646820034979,
+      "auprc": 0.5894533039711778,
+      "auprc_lift": 16.46680059809414,
+      "auroc": 0.9667839578636409,
+      "threshold": 0.40660936316730634,
+      "precision": 0.6800201322197132,
+      "recall": 0.4084365502140593,
+      "f1": 0.5103465877188504,
+      "iou": 0.342594178962301,
+      "auprc_ci_low": 0.5660107349583684,
+      "auprc_ci_high": 0.610207506968171
+    },
+    {
+      "split": "train",
+      "region": "canada",
+      "n_pixels": 1616265,
+      "n_fire": 20550,
+      "base_rate": 0.012714499169381258,
+      "auprc": 0.26740836750042085,
+      "auprc_lift": 21.031765698202808,
+      "auroc": 0.9670940860145578,
+      "threshold": 0.40660936316730634,
+      "precision": 0.5498595505617978,
+      "recall": 0.07620437956204379,
+      "f1": 0.13385759466621078,
+      "iou": 0.07172957127152803,
+      "auprc_ci_low": 0.24800012638345403,
+      "auprc_ci_high": 0.2867425753629888
     }
   ]
 }

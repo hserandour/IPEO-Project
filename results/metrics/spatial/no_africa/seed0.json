@@ -150,6 +150,7 @@
     "season_cos"
   ],
   "timings": {
+    "train_sec": 3299.1845469474792,
     "eval_sec": 65.41768908500671
   },
   "n_params": 1950305,
@@ -293,5 +294,6 @@
       "auprc_ci_low": 0.0634272914464393,
       "auprc_ci_high": 0.1793094312552218
     }
-  ]
+  ],
+  "timings_note": "train_sec read from checkpoints/.../history.json (the run record was overwritten by an eval-only rerun)"
 }

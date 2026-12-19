@@ -4,8 +4,8 @@
   "model": "pixel_lgbm",
   "seed": 0,
   "config_file": "configs/baselines/pixel_lgbm.yaml",
-  "git": "d59c894-dirty",
-  "finished": "2026-12-13 12:50:37",
+  "git": "f73cef8-dirty",
+  "finished": "2026-12-19 14:36:08",
   "config": {
     "data": {
       "processed_dir": "data/processed",
@@ -48,7 +48,7 @@
     },
     "loader": {
       "batch_size": 16,
-      "num_workers": 0
+      "num_workers": 4
     },
     "train": {
       "iterations": 20000,
@@ -142,8 +142,19 @@
     "season_cos"
   ],
   "timings": {
-    "fit_predict_sec": 61.37466096878052,
-    "eval_sec": 0.1972641944885254
+    "fit_predict_sec": 88.9814989566803,
+    "fit_sec": 52.67223882675171,
+    "predict_sec": {
+      "val": 1.9005091190338135,
+      "test": 1.8707499504089355,
+      "train": 31.33560085296631
+    },
+    "n_steps": {
+      "val": 45,
+      "test": 45,
+      "train": 735
+    },
+    "eval_sec": 1.710623025894165
   },
   "rows": [
     {
@@ -281,6 +292,74 @@
       "iou": 0.027243589743589744,
       "auprc_ci_low": 0.039237671046214874,
       "auprc_ci_high": 0.10180188338522889
+    },
+    {
+      "split": "train",
+      "region": "global",
+      "n_pixels": 13908405,
+      "n_fire": 1308122,
+      "base_rate": 0.09405262501343611,
+      "auprc": 0.6153815526452436,
+      "auprc_lift": 6.542949253753756,
+      "auroc": 0.9219570009092054,
+      "threshold": 0.29028505809518895,
+      "precision": 0.5441835473491862,
+      "recall": 0.5853100857565273,
+      "f1": 0.5639980774224201,
+      "iou": 0.3927557954867224,
+      "auprc_ci_low": 0.604848093905727,
+      "auprc_ci_high": 0.6245350683063182
+    },
+    {
+      "split": "train",
+      "region": "africa",
+      "n_pixels": 2029335,
+      "n_fire": 443875,
+      "base_rate": 0.21872928816582773,
+      "auprc": 0.821663108239994,
+      "auprc_lift": 3.7565298873786723,
+      "auroc": 0.935612211810508,
+      "threshold": 0.29028505809518895,
+      "precision": 0.6476479444776868,
+      "recall": 0.8266358772176852,
+      "f1": 0.7262767437763628,
+      "iou": 0.5701997982902849,
+      "auprc_ci_low": 0.808742192775116,
+      "auprc_ci_high": 0.8321971599367658
+    },
+    {
+      "split": "train",
+      "region": "north_america",
+      "n_pixels": 3419220,
+      "n_fire": 122396,
+      "base_rate": 0.03579646820034979,
+      "auprc": 0.2545874639819674,
+      "auprc_lift": 7.1120833082488195,
+      "auroc": 0.913025353581911,
+      "threshold": 0.29028505809518895,
+      "precision": 0.30805356135906475,
+      "recall": 0.2990457204483807,
+      "f1": 0.30348281394452203,
+      "iou": 0.17888578815410705,
+      "auprc_ci_low": 0.23549123861599455,
+      "auprc_ci_high": 0.2719428391914092
+    },
+    {
+      "split": "train",
+      "region": "canada",
+      "n_pixels": 1616265,
+      "n_fire": 20550,
+      "base_rate": 0.012714499169381258,
+      "auprc": 0.11241638752840388,
+      "auprc_lift": 8.841589906987625,
+      "auroc": 0.9201251513510106,
+      "threshold": 0.29028505809518895,
+      "precision": 0.18385246823344203,
+      "recall": 0.07956204379562044,
+      "f1": 0.11106205210066909,
+      "iou": 0.05879602991944764,
+      "auprc_ci_low": 0.09748895886331423,
+      "auprc_ci_high": 0.12479596396832289
     }
   ]
 }

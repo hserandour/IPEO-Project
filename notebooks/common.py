@@ -74,13 +74,20 @@ def run_in_kernel(config: str, seed: int = 0, *overrides: str, eval_only: bool =
     """scripts/run_experiment.py inside the kernel (no data-loader workers).
 
     Returns {"rows", "val", "test", ...}: val / test are the RegionalMetrics accumulators,
-    for curves (wildfire.metrics.pr_curve). Also rewrites the run's CSV / JSON as the script does.
+    for curves (wildfire.metrics.pr_curve). The CSV / JSON go to a temporary folder, so the
+    committed results/metrics (with their train-split rows) are never overwritten.
     Baselines are always refitted; for the U-Net use eval_only=True to reuse the checkpoint.
+    Uses the Apple GPU (MPS) when there is one, else the script's default (CUDA or CPU).
     """
-    import run_experiment as rx
+    import tempfile
 
-    args = SimpleNamespace(set=["loader.num_workers=0", *overrides], device=None, eval_only=eval_only,
-                           dry_run=False, results=rx.DEFAULT_RESULTS, checkpoints=rx.DEFAULT_CHECKPOINTS)
+    import run_experiment as rx
+    import torch
+
+    device = "mps" if torch.backends.mps.is_available() else None
+    args = SimpleNamespace(set=["loader.num_workers=0", *overrides], device=device, eval_only=eval_only,
+                           eval_train=False, dry_run=False, results=Path(tempfile.mkdtemp(prefix="run_in_kernel_")),
+                           checkpoints=rx.DEFAULT_CHECKPOINTS)
     return rx.run_one(ROOT / config, seed, args)
 
 

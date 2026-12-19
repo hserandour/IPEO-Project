@@ -1,11 +1,16 @@
+# Spatial and temporal distribution shift in wildfire forecasting (SeasFire)
+
+IPEO deep learning project, topic 4. A U-Net predicts which pixels burn in the next 8-day step from the predictors of the SeasFire cube (1°, 8-day). We test how the composition of the training data changes skill in Africa, North America and Canada (spatial direction: E0–E3 and transfer runs) and which training years serve a target year best (temporal direction, bonus). Train 2002–2017, validation 2018, test 2019. The report is `report/report.pdf`.
+
+## Repository
+
+```
 IPEO-Project/
-├── README.md                  # goal, setup, how to reproduce each experiment
-├── environment.yml            # or pyproject.toml / requirements.txt
+├── README.md
+├── requirements.txt
 ├── .gitignore
-├── .pre-commit-config.yaml    # ruff, black, nbstripout
-├── Makefile                   # make data / train / eval / figures
 │
-├── configs/                   # one YAML per run = reproducibility
+├── configs/                   # one YAML per run (spatial/, temporal/, baselines/)
 │   ├── base.yaml              # model, optimizer, iterations, crop size, loss
 │   ├── spatial/
 │   │   ├── all.yaml
@@ -23,10 +28,9 @@ IPEO-Project/
 │       ├── similarity_k_2018.yaml
 │       └── single_year.yaml
 │
-├── data/                      # gitignored (keep only .gitkeep + README)
-│   ├── raw/                   # SeasFire down-sampled zarr/nc
-│   ├── processed/             # normalized arrays, stats.json
-│   └── masks/                 # continent mask, land mask
+├── data/                      # gitignored, see Data below
+│   ├── raw/                   # SeasFire cube (zarr) and seas_npy (countries.geojson)
+│   └── processed/             # arrays, masks.npz, stats.json, year_scores.json
 │
 ├── src/wildfire/
 │   ├── data/
@@ -45,18 +49,18 @@ IPEO-Project/
 │   │   ├── climatology.py
 │   │   ├── persistence.py
 │   │   └── pixel_lgbm.py
-│   ├── selection/
-│   │   ├── similarity.py      # energy distance / MMD / anomaly stats
-│   │   └── year_selection.py  # top-k years, label-free
-│   └── utils/                 # config loading, seeding, logging, plotting
+│   └── selection/
+│       ├── similarity.py      # paired RMSE of standardised predictors (no fire labels)
+│       └── years_selection.py # similarity score of each training year to a target year
 │
 ├── scripts/
 │   ├── download_data.py
 │   ├── compute_stats.py       # normalization stats from training years
 │   ├── run_experiment.py      # --config configs/spatial/no_africa.yaml --seed 0
-│   └── aggregate_results.py   # all runs → one CSV of metrics
+│   └── aggregate_results.py   # all runs → summary CSV and markdown tables over seeds
 │
 ├── notebooks/                 # exploration and analysis only, no core logic
+│   ├── common.py              # shared helpers (puts src/ and scripts/ on the path)
 │   ├── 00_data_exploration.ipynb
 │   ├── 01_label_alignment_check.ipynb
 │   ├── 02_baselines.ipynb
@@ -76,7 +80,21 @@ IPEO-Project/
 │   └── summary/               # tables over seeds (aggregate_results.py, committed)
 │
 ├── checkpoints/               # gitignored, except the two notebook 06 re-evaluates
-└── report/                    # report.tex; figures/ holds the figures and tables of notebook 06
+└── report/                    # report.tex, report.pdf; figures/ = figures and tables of notebook 06
+```
+
+## Setup
+
+Python 3.12. From the repository root:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pytest tests                       # optional: label alignment, masks, metrics, splits
+```
+
+Training picks CUDA when available, otherwise the CPU; on a Mac pass `--device mps` (about twice as fast as the CPU). The final runs took about 56 min each on an Apple M4 Pro GPU.
 
 ## Data
 
@@ -127,6 +145,7 @@ Every run needs 3 seeds for a mean ± std. Seed 0 alone is enough for the notebo
 
 - Each experiment config inherits `configs/base.yaml` (`base:`) and changes only what it studies. `--set key=value` overrides one value, e.g. a smoke test: `--set train.iterations=200 --set eval.max_samples=4`. `--dry-run` shows the selected years, pixels and channels without training.
 - Spatial: `all` (E0), `no_africa` (E1), `random_removal` (E2, seeds 0 1 2), `region_balanced` (E3), `na_only`, `africa_only`, `finetune_na` (needs `spatial/all` with the same seed first). Temporal: `all_years`, `most_recent_k`, `random_k`, `similarity_k` (years closest to 2019, the test year), `similarity_k_2018` (years closest to 2018: the validation check of the rule), `single_year`. Baselines: `climatology`, `persistence`, `pixel_lgbm`.
+- `--eval-train` (with `--eval-only` for a trained U-Net) also scores the run on its training years and adds rows with split `train`; the final results have them for `spatial/all` and the baselines.
 - Outputs: checkpoints in `checkpoints/<group>/<experiment>/seed<k>/`, metrics per run in `results/metrics/<group>/<experiment>/seed<k>.csv` (+ `.json` with the resolved config). F1 / IoU thresholds are chosen on 2018 and applied to 2019.
 
 ## Notebooks

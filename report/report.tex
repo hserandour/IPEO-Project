@@ -162,7 +162,7 @@ Each model is scored per region with the F1 score, the harmonic mean of precisio
   \Fone = \frac{2PR}{P+R},
   \label{eq:f1}
 \end{equation}
-together with the area under the precision-recall curve (AUPRC), which does not depend on a decision threshold. AUPRC is the main metric: under a burned rate of 1--22\%, accuracy and ROC-AUC stay high for weak models, while AUPRC starts at the burned rate for a model without skill. The F1 threshold is the one that maximises global F1 on 2018; the same threshold is then applied to 2019 in every region. We report the mean and standard deviation over the three seeds.
+together with the area under the precision-recall curve (AUPRC), which does not depend on a decision threshold. AUPRC is the main metric: under a burned rate of 1--22\%, accuracy and ROC-AUC stay high for weak models, while AUPRC starts at the burned rate for a model without skill. The F1 threshold is the one that maximises global F1 on 2018; the same threshold is then applied to 2019 in every region. We report the mean and standard deviation over the three seeds. To measure the gap between training and held-out years, E0 and the baselines are also scored on their training years 2002--2017, and we record each model's training and prediction time.
 \guide{one or two sentences more on why not accuracy or ROC-AUC under strong imbalance, with a reference.}
 
 \textit{Notation.} $N$: number of training pixels in a batch; $y_i\in\{0,1\}$: observed burned label of pixel $i$; $p_i$: predicted burn probability; $s=1$: smoothing term [--]; $P$, $R$: precision and recall on burned pixels [--].
@@ -221,9 +221,28 @@ Table~\ref{tab:transfer} compares the training sets for North America. A model t
 \input{figures/table_transfer.tex}
 \end{table}
 
+\subsection{Training Years vs.\ Test Year, and Cost}
+Table~\ref{tab:traintest} scores E0 and the baselines on their own training years 2002--2017. Persistence fits nothing, so its gap between training years and 2019 (0.720 vs.\ 0.707 globally) measures how much 2019 differs from an average year; the U-Net loses only a little more (0.734 vs.\ 0.705) and gains nothing on its training years in North America (0.468 vs.\ 0.475). The U-Net therefore does not overfit its training years; it falls short of climatology on training years as well (0.734 vs.\ 0.803), where climatology is fitted to the very years it is scored on. In Canada every model, persistence included, scores lower in 2019 than in the training years (U-Net 0.174 vs.\ 0.109): 2019 had fewer Canadian fires (0.9\% of land pixels per step, against 1.3\%), which makes them harder to rank.
+
+The U-Net is also by far the most expensive model (Table~\ref{tab:cost}): 1.95 million parameters and 56 minutes of training per run, against 53 seconds for LightGBM and less than a second for climatology and persistence; predicting one year takes 9 seconds. The 39 U-Net runs of this study took 34 hours of training on one Apple M4 Pro (U-Net on its GPU, baselines on its CPU).
+
+\begin{table}[!tb]
+\centering\small
+\caption{AUPRC on the training years (2002--2017) and on the test year (2019), all land and per region, with the threshold-free metric. U-Net: mean over three seeds; baselines: one deterministic run. Climatology and LightGBM are scored on the years they were fitted to; persistence fits nothing.}
+\label{tab:traintest}
+\input{figures/table_train_test.tex}
+\end{table}
+
+\begin{table}[!tb]
+\centering\small
+\caption{Computational cost on one Apple M4 Pro (U-Net on its GPU, baselines on its CPU). Training: 20\,000 iterations including a validation pass every 2\,000, median over the 36 full-budget runs. Prediction: forecast maps of the 45 steps of one year on the whole grid.}
+\label{tab:cost}
+\input{figures/table_cost.tex}
+\end{table}
+
 \subsection{Temporal Shift (Bonus)}
 \label{sec:temporal}
-Which training years serve a target year best? With the protocol of E0, we train on all 16 years, the 3 most recent (2015--2017), 3 drawn at random (three draws), the 3 years whose predictors are closest to the target year, or 2017 alone. The closeness is the root-mean-square difference between two years' standardised predictors, compared at the same pixel and step of the year, without fire labels. The rule is checked on 2018 and then applied to 2019 (Table~\ref{tab:temporal}). On 2018, the 3 years most similar to 2018 (2003, 2009, 2014) give a validation AUPRC of 0.681, no better than 3 random years (0.679) and worse than the 3 most recent ones (0.698). The rule thus fails its check; applied to 2019 anyway (2012, 2014, 2017), it gives 0.699, below all years (0.705) and the most recent years (0.704). The 3 most recent years are as good as all 16, and a single year costs 0.040. Recency matters more than predictor similarity in this setting. All years with seed $k$ is the same run as E0 with seed $k$ and gives identical numbers, which checks that training is deterministic.
+Which training years serve a target year best? With the protocol of E0, we train on all 16 years, the 3 most recent (2015--2017), 3 drawn at random (three draws), the 3 years whose predictors are closest to the target year, or 2017 alone. The closeness is the root-mean-square difference between two years' standardised predictors, compared at the same pixel and step of the year, without fire labels. The rule is checked on 2018 and then applied to 2019 (Table~\ref{tab:temporal}). On 2018, the 3 years most similar to 2018 (2003, 2009, 2014) give a validation AUPRC of 0.681, no better than 3 random years (0.679) and worse than the 3 most recent ones (0.698). The rule thus fails its check; applied to 2019 anyway (2012, 2014, 2017), it gives 0.699, below all years (0.705) and the most recent years (0.704). The 3 most recent years are as good as all 16, and a single year costs 0.040. Recency matters more than predictor similarity in this setting. All years with seed $k$ is the same run as E0 with seed $k$ and gives the same scores (differences below $10^{-5}$, from re-evaluating E0 on the GPU), which checks that training is deterministic.
 
 \begin{table}[!tb]
 \centering\small
