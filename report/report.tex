@@ -111,6 +111,14 @@ The predictors at step $t$ are used to predict which pixels burn at step $t+1$. 
 
 % =============================================================================
 \section{Methods}
+Figure~\ref{fig:pipeline} summarises the pipeline: the data are prepared once, then every experiment runs the same chain of training, full-grid prediction and evaluation, and changes only its training pixels, crops or years.
+
+\begin{figure}[!tb]
+\centering\includegraphics{figures/pipeline}
+\caption{Processing pipeline. \emph{Top}: data preparation, done once and shared by all models. \emph{Bottom}: the chain repeated for every experiment and seed; the baselines are scored with the same masks, splits and metrics. Own figure.}
+\label{fig:pipeline}
+\end{figure}
+
 \subsection{Baselines}
 Three baselines are fitted on the training years and scored exactly like the U-Net. \emph{Climatology} predicts, for each pixel, the fraction of training years in which it burned at the same step of the year (smoothed over $\pm1$ step); it uses no predictor. \emph{Persistence} predicts the share of burned pixels at step $t$ in the $3\times3$ window around each pixel. The \emph{pixel-wise LightGBM} is a gradient-boosted classifier on the same 10 inputs as the U-Net, pixel by pixel (all burned samples and 20 unburned ones per burned one, 500 rounds): the gap to the U-Net measures what spatial context adds.
 
