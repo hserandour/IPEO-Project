@@ -1,17 +1,14 @@
 % =============================================================================
 %  SeasFire spatial shift -- project report (A4, one column, Helvetica)
 %
-%  Build:   sh build.sh        (pdflatex; figures/*.pdf and figures/table_*.tex come from
-%                               notebooks/06_figures_for_report.ipynb, from results/metrics/)
-%  Status:  Abstract, data tables, methods facts and Results are written from the final runs
-%           (3 seeds each, test year 2019). Introduction, Related Work, Discussion and
-%           Conclusion are still lorem ipsum; every \guide{...} line says what goes there.
-%           Target: 10 pages, references included.
+%  Build:   sh build.sh        (pdflatex; figures/*.py are run first)
+%  Sources: figures and tables come from notebooks/06_figures_for_report.ipynb (results/metrics/),
+%           from figures/*.py, and from analysis/ (paired bootstrap, maps; existing checkpoints).
 % =============================================================================
 \documentclass[10pt,a4paper]{article}
 \usepackage{ft}                                          % house style: Helvetica, A4, 17 mm margins
 \usepackage{caption,fancyhdr,lastpage,url,booktabs,amsmath}
-\usepackage[nopar]{lipsum}                               % dummy text, remove when writing
+\usepackage{xcolor}
 \renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.6}   % let figures share pages with text
 \renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.75}
 \setlength\textfloatsep{8pt plus 2pt minus 2pt}
@@ -26,11 +23,6 @@
 \fancyfoot[L]{\small\bfseries SeasFire Spatial Shift}
 \fancyfoot[R]{\small\bfseries\thepage/\pageref{LastPage}}
 
-% --- writing aids: delete once the text is written ---------------------------
-\newcommand\guide[1]{\textit{[To write: #1]}\par}                       % what a paragraph must say
-\newcommand\placeholder[3]{\framebox[#1]{\rule{0pt}{#2}\parbox[c]{0.8#1}{\centering\small\itshape #3}}}
-\newcommand\dummy[1]{\lipsum[#1]\par}                                   % dummy paragraph(s)
-
 % --- notation ----------------------------------------------------------------
 \newcommand\Loss{\mathcal{L}}
 \newcommand\Fone{\mathrm{F1}}
@@ -41,34 +33,32 @@
   {\LARGE\bfseries Does a Wildfire Model Travel? Spatial Distribution Shift on the SeasFire Cube\par}
   \vspace{0.4em}
   {\small Martin Lemaire, Herv\'e Serandour\par}
-  {\small IPEO Project -- Report -- v0.2, 13 Dec 2026\par}
+  {\small IPEO Project -- Report -- 27 Dec 2026\par}
 \end{center}
 
 \begin{abstract}
-Leaving Africa out of training costs a U-Net most of its skill in Africa: on the 2019 test year, the area under the precision-recall curve (AUPRC) there falls from 0.875 to 0.548 and F1 from 0.80 to 0.50, while North America and Canada do not lose anything. Removing the same land area at random costs only 0.015 AUPRC in Africa, so the drop is specific to Africa rather than to having less land; Africa, however, also holds a third of the training fire pixels, more than the random patches remove. Balancing the training crops across continents changes no region by more than 0.01 AUPRC. For North America, a model trained on North America alone is the best of our U-Nets (AUPRC 0.535 vs.\ 0.475). Choosing training years by their similarity to the target year does not beat using all years. A per-pixel climatology of past fires remains better than every U-Net (global AUPRC 0.747 vs.\ 0.705).
+Fire models are trained mostly where fires are most frequent, in Africa, but are increasingly needed elsewhere. We train a U-Net on the SeasFire cube to predict which $1^\circ$ pixels burn in the next 8-day step, and change only the training data. Leaving Africa out costs the model most of its skill there (area under the precision-recall curve, AUPRC, from 0.875 to 0.548 in 2019) but none in North America or Canada; removing as much land at random costs Africa only 0.015. Balancing the crops across continents does not help North America. Training on North America alone does (AUPRC 0.535 vs.\ 0.475), and brings the U-Net level with a per-pixel climatology of past fires (0.545), which beats the all-land U-Net globally (0.747 vs.\ 0.705). Choosing training years by their similarity to the target year does not beat the most recent years. In this setting, where a model is trained seems to matter more than how much fire it sees.
 \end{abstract}
-
-{\small\setlength{\parskip}{0pt}\setcounter{tocdepth}{2}\renewcommand{\contentsname}{\normalsize Contents}\tableofcontents}
-\vspace{0.5em}\hrule\vspace{0.5em}
 
 % =============================================================================
 \section{Introduction}
-\guide{why seasonal burned-area prediction matters; the question: does a model trained on some regions predict fire in a region it has never seen?}
-\dummy{2-3}
-\dummy{30-31}
-\guide{contributions: (i) U-Net segmentation baseline on the SeasFire cube~\cite{seasfire}, (ii) three spatial-shift experiments E1--E3, (iii) per-region error analysis.}
-\dummy{4}
+Fire weather has become more frequent and more extreme over most of the world since 1979, largely because of climate change~\cite{jones}. Regions where large fires used to be occasional are now exposed: the 2023 season burned about 15 million hectares in Canada, more than twice the previous record~\cite{jain}. Forecasts of where fire is likely in the coming week help to place crews and to issue warnings, and global Earth observation archives make it possible to learn such forecasts from data.
+
+These archives are uneven. In the data used here, Africa covers 15\% of the land but holds 34\% of the burned pixels, Canada 12\% of the land but 1.6\% of them. A model that minimises an average error over all fires therefore learns mostly from tropical savannas, which burn every dry season, and may serve boreal and temperate forests badly, where fires are rare and irregular. We ask: \emph{does a wildfire model travel, and does Africa's weight in the training data help or harm the forecast in North America, especially in Canada?}
+
+The task has three difficulties: burned pixels are rare (9\% of land pixels per step, 1\% in Canada), so common scores are misleading; fire returns to the same places in the same season, so simple baselines are strong; and removing a region changes both the kind and the amount of training data, so the two effects must be separated. Our contributions are:
+\begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\item a U-Net for dense 8-day fire forecasting, compared with three baselines on identical data and metrics;
+\item controlled experiments on the origin of the training data: Africa left out, the same amount of land removed at random, balanced sampling, and transfer to North America, with paired confidence intervals;
+\item as a bonus, a test of whether training years can be chosen from the predictors alone;
+\item an analysis of why the baselines remain hard to beat, and of what the U-Net adds to them.
+\end{itemize}
 
 % =============================================================================
 \section{Related Work}
-\subsection{Deep Learning for Wildfire Danger}
-\guide{pixel-wise and spatio-temporal models for fire danger~\cite{kondylatos,prapas}; what inputs they use and how they are evaluated.}
-\dummy{5-6}
-\dummy{32-33}
-\subsection{Distribution Shift in Earth Observation}
-\guide{geographic distribution shift and benchmarks such as WILDS~\cite{wilds}; why random splits overestimate skill.}
-\dummy{7-8}
-\dummy{34-35}
+\textbf{Deep learning for wildfire danger.} Kondylatos \emph{et al.}~\cite{kondylatos} predict next-day fire danger in the Eastern Mediterranean from weather, vegetation and human variables; their networks outperform the Fire Weather Index, and wetness-related variables contribute most. At global scale, Prapas \emph{et al.}~\cite{prapas22} treat forecasting as image segmentation on SeasFire data, 8 to 64 days ahead, and report AUPRC and F1 because burned pixels are rare. TeleViT~\cite{prapas} adds coarse global fields and climate indices to the local drivers for horizons of several months. These studies compare models trained on the full archive; we keep the model fixed and change the archive. Like them, we include the seasonal cycle of past fires as a baseline.
+
+\textbf{Distribution shift in Earth observation.} WILDS~\cite{wilds} collects benchmarks, some of them on satellite images, in which training and test data come from different places or times, and shows that performance drops markedly out of distribution. Validation can hide this: for forest biomass in central Africa, a random split suggested that a model explained more than half of the variance, while spatially separated validation left almost none~\cite{ploton}. We therefore split by whole years and report every region separately. Ecology gives a reason to expect a shift: fires group into a few global regimes that differ in size, frequency, intensity, season and extent~\cite{archibald}, so the link between weather and fire learned in one regime need not hold in another.
 
 % =============================================================================
 \section{Data}
@@ -107,7 +97,7 @@ Skill is reported on all land (``Global'') and on three regions taken from the N
 \end{figure}
 
 \subsection{Preprocessing and Patches}
-The predictors at step $t$ are used to predict which pixels burn at step $t+1$. Training uses the years 2002--2017; 2018 is the validation year, used for every choice (loss, threshold, the similarity rule of Section~\ref{sec:temporal}), and 2019 the test year. A sample never crosses into another split. Each predictor is transformed as in Table~\ref{tab:vars} and standardised with the mean and standard deviation of the training years over land; missing values are then set to 0. Two more channels give the step of the year as a sine and cosine, so the model sees 10 channels. Training draws $32\times32$-pixel crops, half of them with fire in the target.
+The predictors at step $t$ are used to predict which pixels burn at step $t+1$. Training uses the years 2002--2017; 2018 is the validation year, used for every choice (loss, threshold, the similarity rule of Section~\ref{sec:temporal}), and 2019 the test year. A sample never crosses into another split. Each predictor is transformed as in Table~\ref{tab:vars} and standardised with the mean and standard deviation of the training years over land; missing values are then set to 0, the training mean. Two more channels give the step of the year as a sine and cosine, so the model sees 10 channels. Training draws $32\times32$-pixel crops, half of them with fire in the target.
 
 % =============================================================================
 \section{Methods}
@@ -120,14 +110,14 @@ Figure~\ref{fig:pipeline} summarises the pipeline: the data are prepared once, t
 \end{figure}
 
 \subsection{Baselines}
-Three baselines are fitted on the training years and scored exactly like the U-Net. \emph{Climatology} predicts, for each pixel, the fraction of training years in which it burned at the same step of the year (smoothed over $\pm1$ step); it uses no predictor. \emph{Persistence} predicts the share of burned pixels at step $t$ in the $3\times3$ window around each pixel. The \emph{pixel-wise LightGBM} is a gradient-boosted classifier on the same 10 inputs as the U-Net, pixel by pixel (all burned samples and 20 unburned ones per burned one, 500 rounds): the gap to the U-Net measures what spatial context adds.
+Three baselines are fitted on the training years and scored exactly like the U-Net. \emph{Climatology} predicts, for each pixel, the fraction of training years in which it burned at the same step of the year (smoothed over $\pm1$ step); it uses no predictor. \emph{Persistence} predicts the share of burned pixels at step $t$ in the $3\times3$ window around each pixel. The \emph{pixel-wise LightGBM}~\cite{lgbm} is a gradient-boosted classifier on the same 10 inputs as the U-Net, pixel by pixel (all burned samples and 20 unburned ones per burned one, 500 rounds): the gap to the U-Net measures what spatial context adds.
 
 \subsection{U-Net Segmentation Model}
-The U-Net~\cite{unet} has four levels with 32, 64, 128 and 256 channels, group normalisation and dropout 0.1 (1.95 million parameters); its output is one burn logit per pixel. Every run is trained for the same budget: 20\,000 iterations of batches of 16 crops, AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$, 500 warm-up iterations, cosine decay to $10^{-5}$), and the last weights are evaluated. The model predicts the whole grid in $32\times32$ windows whose central $16\times16$ pixels are kept. One run takes about 56 minutes on an Apple M4 Pro GPU.
+The U-Net~\cite{unet} has four levels with 32, 64, 128 and 256 channels, group normalisation and dropout 0.1 (1.95 million parameters); its output is one burn logit per pixel (Figure~\ref{fig:unet}). It suits the task because fire depends on neighbouring pixels and the output has the size of the input; three downsamplings already span the 32-pixel crop, and a small model limits overfitting on 735 training steps. Every run is trained for the same budget: 20\,000 iterations of batches of 16 crops, AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$, 500 warm-up iterations, cosine decay to $10^{-5}$), and the last weights are evaluated. The model predicts the whole grid in $32\times32$ windows whose central $16\times16$ pixels are kept. One run takes about 56 minutes on an Apple M4 Pro GPU.
 
 \begin{figure}[!tb]
-\centering\placeholder{\linewidth}{50mm}{Figure to come: U-Net architecture, input channels to burned-area probability map (task 2.3).}
-\caption{U-Net used for burned-area segmentation. Boxes are feature maps, labelled with their channels; arrows are skip connections. Own figure.}
+\centering\includegraphics{figures/unet}
+\caption{U-Net used for burned-area segmentation. Boxes are feature maps, labelled with their number of channels; dashed arrows are skip connections. Own figure.}
 \label{fig:unet}
 \end{figure}
 
@@ -138,11 +128,11 @@ Burned pixels are rare, so a plain cross-entropy rewards predicting no fire ever
           \;+\; 1 - \frac{2\sum_i p_i y_i + s}{\sum_i p_i + \sum_i y_i + s},
   \label{eq:loss}
 \end{equation}
-summed over the training pixels of the batch only (land, and inside the training region of the experiment). We compared five losses on the validation year with shorter runs of E0 (5\,000 iterations): cross-entropy + Dice reached a validation AUPRC of 0.650, the same with a positive-class weight of 3 0.654, weighted cross-entropy alone 0.654, focal loss~\cite{focal} 0.659 and focal + Dice 0.633. The spread is below 0.01 except for focal + Dice; the final runs keep cross-entropy + Dice.
+summed over the training pixels of the batch only (land, and inside the training region of the experiment). We compared five losses on the validation year with shorter runs of E0 (5\,000 iterations): cross-entropy + Dice reached a validation AUPRC of 0.650, the same with a positive-class weight of 3 0.654, weighted cross-entropy alone 0.654, focal loss~\cite{focal} 0.659 and focal + Dice 0.633. Apart from focal + Dice, the losses lie within 0.01, with a single seed each. We keep cross-entropy + Dice: it has no extra parameter to tune, and it scored higher than the focal loss in North America (0.386 vs.\ 0.362), the region of interest. The focal loss was slightly better globally, so this choice is not the best one for the global score.
 
 \subsection{Spatial-Shift Experiments}
 \label{sec:exp}
-All experiments of Table~\ref{tab:exp} share the configuration above and change only which pixels enter the loss; a pixel left out can still appear as context inside a crop. E2 removes random $16\times16$-pixel patches of land until as many land pixels are gone as Africa has: 14.6--15.2\% of the land, as for Africa, but only 14--23\% of the training fire pixels, against 34\% for Africa. E3 trains on all land but draws the same share of crops from each continent instead of their natural share. Three further runs study transfer to North America: training on North America only, on Africa only, and fine-tuning E0 on North America (2\,000 iterations, learning rate $3\times10^{-4}$). Each experiment is run with seeds 0, 1 and 2, which also change the random patches of E2.
+All experiments of Table~\ref{tab:exp} share the configuration above and change only which pixels enter the loss; a pixel left out can still appear as context inside a crop. E2 removes random $16\times16$-pixel patches of land until as many land pixels are gone as Africa has: 14.6--15.2\% of the land, as for Africa, but only 14--23\% of the training fire pixels, against 34\% for Africa. E3 trains on all land but draws the same share of crops from each continent instead of their natural share. Three further runs study transfer to North America: training on North America only, on Africa only, and fine-tuning E0 on North America (2\,000 iterations, learning rate $3\times10^{-4}$). All runs but the fine-tuning have the same number of iterations, so a model trained on one region sees that region more often. Each experiment is run with seeds 0, 1 and 2, which also change the random patches of E2.
 
 \begin{table}[!tb]
 \centering\small
@@ -170,23 +160,24 @@ Each model is scored per region with the F1 score, the harmonic mean of precisio
   \Fone = \frac{2PR}{P+R},
   \label{eq:f1}
 \end{equation}
-together with the area under the precision-recall curve (AUPRC), which does not depend on a decision threshold. AUPRC is the main metric: under a burned rate of 1--22\%, accuracy and ROC-AUC stay high for weak models, while AUPRC starts at the burned rate for a model without skill. The F1 threshold is the one that maximises global F1 on 2018; the same threshold is then applied to 2019 in every region. We report the mean and standard deviation over the three seeds. To measure the gap between training and held-out years, E0 and the baselines are also scored on their training years 2002--2017, and we record each model's training and prediction time.
-\guide{one or two sentences more on why not accuracy or ROC-AUC under strong imbalance, with a reference.}
+together with the area under the precision-recall curve (AUPRC), which does not depend on a decision threshold. AUPRC is the main metric: under a burned rate of 1--22\%, accuracy and ROC-AUC stay high for weak models, while AUPRC starts at the burned rate for a model without skill. With rare positives, a large number of true negatives hides false alarms in the ROC curve, whereas precision counts them directly~\cite{saito}; our E0 reaches a ROC-AUC of 0.94 in North America with an AUPRC of only 0.48. AUPRC depends on the burned rate, so we compare models within a region, not regions with each other. The F1 threshold is the one that maximises global F1 on 2018; the same threshold is then applied to 2019 in every region. We report the mean and standard deviation over the three seeds. To measure the gap between training and held-out years, E0 and the baselines are also scored on their training years 2002--2017, and we record each model's training and prediction time.
+
+Seeds show the variability of training, not that of the weather of a single test year. We therefore add a \emph{paired block bootstrap}: the 45 test steps are cut into 12 blocks of about a month, the blocks are resampled 2\,000 times, and both models are scored on the same resample. The 95\% interval of their difference (averaged over seeds) tells whether one model is better than the other throughout 2019.
 
 \textit{Notation.} $N$: number of training pixels in a batch; $y_i\in\{0,1\}$: observed burned label of pixel $i$; $p_i$: predicted burn probability; $s=1$: smoothing term [--]; $P$, $R$: precision and recall on burned pixels [--].
 
 % =============================================================================
 \section{Results}
-All numbers are on the test year 2019, mean $\pm$ standard deviation over three seeds; the baselines are deterministic and run once.
+Numbers are on the test year 2019 unless stated, mean $\pm$ standard deviation over three seeds; the baselines are deterministic and run once. Intervals in brackets are 95\% paired bootstrap intervals (Table~\ref{tab:paired}).
 
 \subsection{Reference Skill (E0)}
-Trained on all land, the U-Net reaches a global AUPRC of $0.705\pm0.002$ (Table~\ref{tab:auprc}), against a no-skill level of 0.093, the burned rate of 2019. It clearly beats the pixel-wise LightGBM (0.581), so spatial context helps, most of all in North America (0.475 vs.\ 0.258). It does not beat the simplest baselines, however: climatology is better in every region (global 0.747, North America 0.545) and its precision-recall curve lies above the U-Net's for every recall above 0.2 (Figure~\ref{fig:pr}, left); persistence matches the U-Net globally (0.707) and is twice as good in Canada (0.239 vs.\ 0.109). With the threshold chosen on 2018, the F1 ranking is the same (Table~\ref{tab:f1}): 0.641 for the U-Net, 0.668 for climatology and 0.678 for persistence. Skill follows the burned rate of each region: high in Africa (AUPRC 0.875), moderate in North America (0.475) and low in Canada (0.109).
+Trained on all land, the U-Net reaches a global AUPRC of $0.705\pm0.002$ (Table~\ref{tab:auprc}), against a no-skill level of 0.093, the burned rate of 2019. It clearly beats the pixel-wise LightGBM (0.581), so spatial context helps, most of all in North America (0.475 vs.\ 0.258). It does not beat the simplest baselines, however. Climatology is better globally (0.747), in Africa and in North America (0.545), and level with the U-Net in Canada. Persistence has the same global AUPRC (0.707) and is twice as good in Canada (0.239 vs.\ 0.109); since it outputs only ten distinct values, its stepwise AUPRC is even pessimistic, and its precision-recall curve lies above the U-Net's (Figure~\ref{fig:pr}, left). In F1, both baselines also beat the U-Net (Table~\ref{tab:f1}), but persistence (0.678) comes before climatology (0.668).
 
 \begin{figure}[!tb]
 \centering
-\includegraphics{figures/pr_curves}\hfill
+\includegraphics{figures/pr_baselines}\hfill
 \includegraphics{figures/f1_regions}
-\caption{\emph{Left}: precision-recall curves on all land, 2019, seed 0; solid = U-Net E0, dash-dotted = climatology, dashed = pixel-wise LightGBM, dotted = no-skill reference. \emph{Right}: F1 per test region for E0 to E3, mean over three seeds; error bars: standard deviation. Own figure.}
+\caption{\emph{Left}: precision-recall curves on all land, 2019, U-Net E0 (seed 0; AUPRC in the legend: mean of three seeds) and the two strongest baselines. \emph{Right}: F1 per test region for E0 to E3, mean over three seeds; error bars: standard deviation. Own figure.}
 \label{fig:pr}
 \end{figure}
 
@@ -204,8 +195,17 @@ Trained on all land, the U-Net reaches a global AUPRC of $0.705\pm0.002$ (Table~
 \input{figures/table_f1.tex}
 \end{table}
 
+\begin{table}[!tb]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Difference in test AUPRC to E0, with its 95\% interval from the paired block bootstrap over 2019. Positive: better than E0. Grey: the interval contains 0.}
+\label{tab:paired}
+\input{figures/table_paired.tex}
+\end{table}
+
 \subsection{Leaving Africa Out (E1)}
-Without Africa in the loss, skill in Africa collapses: AUPRC falls from 0.875 to $0.548\pm0.040$ and F1 from 0.80 to 0.50, the largest drop of any experiment, and the global AUPRC falls from 0.705 to 0.571. The other regions do not suffer: North America gains 0.011 AUPRC and Canada 0.004. Figure~\ref{fig:maps} shows the busiest African test step (1 November 2019): E0 predicts both the northern savanna belt, where most of the observed fires are, and the southern one; E1 predicts part of the southern belt but almost nothing in the north. In F1, Canada even rises from 0.06 to 0.18 (Figure~\ref{fig:pr}, right). Its AUPRC barely moves, so the ranking of Canadian pixels is unchanged: without Africa's many burned pixels, the threshold chosen on 2018 falls from 0.60 to 0.15--0.20, and Canada's recall rises from 0.03--0.05 to 0.16--0.18.
+Without Africa in the loss, skill in Africa collapses: AUPRC falls from 0.875 to $0.548\pm0.040$ and F1 from 0.80 to 0.50. The loss is larger north of the equator (AUPRC 0.844 to 0.430) than south of it (0.898 to 0.628). Figure~\ref{fig:maps} shows the busiest African test step (1 November 2019): E0 predicts both savanna belts, E1 part of the southern one but almost nothing in the north.
+
+The other regions do not suffer. North America even gains 0.011 AUPRC [0.006, 0.017], small but consistent over the year, and Canada does not change. Canada's F1 rises from 0.06 to 0.18, but this is an effect of the threshold: without Africa's many burned pixels, the threshold chosen on 2018 falls from 0.60 to 0.15--0.20 and Canada's recall rises from 0.04 to 0.17, while the ranking of its pixels (AUPRC) stays the same.
 
 \begin{figure}[!tb]
 \centering\includegraphics{figures/africa_maps}
@@ -214,31 +214,39 @@ Without Africa in the loss, skill in Africa collapses: AUPRC falls from 0.875 to
 \end{figure}
 
 \subsection{Random Removal (E2)}
-Removing random patches with as much land as Africa costs far less: Africa loses $0.015$ AUPRC ($0.859\pm0.012$), North America $0.021$ ($0.453\pm0.030$) and all land $0.027$. The spread over the three draws is largest in North America. The drop of E1 is therefore specific to Africa and not a matter of training on 15\% less land. The control is not perfect: it matches land, not fire, and removes 14--23\% of the training fire pixels where leaving Africa out removes 34\%.
+Removing random patches with as much land as Africa costs far less: Africa loses $0.015$ AUPRC ($0.859\pm0.012$), North America $0.021$ ($0.453\pm0.030$) and all land $0.027$. The spread over the three draws is largest in North America. Having 15\% less land therefore does not explain the drop of E1. The control has a limit: it matches land, not fire, and removes 14--23\% of the training fire pixels where leaving Africa out removes 34\%. The transfer runs suggest that the number of fires is not the main factor either: the North America model sees only 9\% of the global fire pixels and is the best U-Net in North America, and the Africa model sees 34\% and is the best in Africa.
 
 \subsection{Balanced Training (E3)}
-Drawing the same share of crops from each continent changes little: global AUPRC rises by 0.008 ($0.713\pm0.001$), Africa by 0.010 and North America by 0.003, while Canada loses 0.005 and its F1 becomes unstable over seeds ($0.048\pm0.036$). Balancing does not help the weakest regions.
+Drawing the same share of crops from each continent changes little: global AUPRC rises by 0.008 ($0.713\pm0.001$), Africa by 0.010 and North America by 0.003, while Canada loses 0.005 and its F1 becomes unstable over seeds ($0.048\pm0.036$). Equal shares per continent thus do not help the regions they were meant to help: the gain in North America is not distinguishable from zero, and Canada, a small part of its continent, loses slightly.
 
 \subsection{Transfer to North America}
-Table~\ref{tab:transfer} compares the training sets for North America. A model trained on North America alone is the best of our U-Nets there (AUPRC $0.535\pm0.002$ vs.\ 0.475 for E0) and in Canada (0.146 vs.\ 0.109), although it sees a quarter of the land; it fails in Africa (0.320). Symmetrically, the Africa-only model is the best in Africa (0.915) and fails in North America (0.082). Fine-tuning E0 on North America recovers only part of the gap (0.491) and costs 0.041 in Africa. Each region's own data is thus worth more than the other regions' for that region; even so, climatology (0.545) remains above every U-Net in North America.
+Table~\ref{tab:transfer} compares the training sets for North America. The model trained there alone is the best of our U-Nets in the region (AUPRC 0.535, +0.060 [0.046, 0.082] over E0) and in Canada (0.146, +0.037 [0.011, 0.068]), although it sees a quarter of the land; it fails in Africa (0.320). Symmetrically, the Africa-only model is the best U-Net in Africa (0.915) and fails in North America (0.082). Fine-tuning E0 on North America recovers part of the gap (0.491) and costs 0.041 in Africa.
+
+In F1, the ranking depends on the threshold. With the common rule (best global F1 on 2018), the North America model is penalised, because its threshold is set mostly by regions it has never seen: it predicts too much fire at home (precision 0.30, recall 0.73). With a threshold chosen on North America in 2018, it leads the U-Nets again (0.513 vs.\ 0.453 for E0). A regional model needs a regional threshold. It is then level with climatology (AUPRC difference 0.010 [$-$0.005, 0.020] in favour of climatology). Figure~\ref{fig:namaps} shows why both scores remain modest: on the busiest step, the North America model gives high probabilities over Alaska and north-western Canada, where many pixels burn, but misses most scattered fires.
 
 \begin{table}[!tb]
 \centering\small
-\caption{Transfer to North America: AUPRC per test region (2019), mean $\pm$ standard deviation over three seeds.}
+\caption{Transfer to North America (test 2019), mean $\pm$ standard deviation over three seeds. F1 is given for two thresholds, both chosen on 2018: the best one on all land and the best one on North America.}
 \label{tab:transfer}
-\input{figures/table_transfer.tex}
+\input{figures/table_transfer_f1.tex}
 \end{table}
 
-\subsection{Training Years vs.\ Test Year, and Cost}
-Table~\ref{tab:traintest} scores E0 and the baselines on their own training years 2002--2017. Persistence fits nothing, so its gap between training years and 2019 (0.720 vs.\ 0.707 globally) measures how much 2019 differs from an average year; the U-Net loses only a little more (0.734 vs.\ 0.705) and gains nothing on its training years in North America (0.468 vs.\ 0.475). The U-Net therefore does not overfit its training years; it falls short of climatology on training years as well (0.734 vs.\ 0.803), where climatology is fitted to the very years it is scored on. In Canada every model, persistence included, scores lower in 2019 than in the training years (U-Net 0.174 vs.\ 0.109): 2019 had fewer Canadian fires (0.9\% of land pixels per step, against 1.3\%), which makes them harder to rank.
+\begin{figure}[!tb]
+\centering\includegraphics{figures/na_maps}
+\caption{Predicted burn probability in North America for the 8-day step starting 12 July 2019, the busiest test step both in North America and in Canada (seed 0). Red outlines: observed burned pixels; dashed: Canada. Own figure.}
+\label{fig:namaps}
+\end{figure}
 
-The U-Net is also by far the most expensive model (Table~\ref{tab:cost}): 1.95 million parameters and 56 minutes of training per run, against 53 seconds for LightGBM and less than a second for climatology and persistence; predicting one year takes 9 seconds. The 39 U-Net runs of this study took 34 hours of training on one Apple M4 Pro (U-Net on its GPU, baselines on its CPU).
+\subsection{Training, Validation and Test Years, and Cost}
+Table~\ref{tab:traintest} compares the three splits. The ranking of the runs on 2018 and 2019 is the same globally for E0 to E3, so the conclusions do not rest on one year alone. Persistence fits nothing, so its gap between training years and 2019 (0.720 vs.\ 0.707 globally) measures how much 2019 differs from an average year; the U-Net loses only a little more (0.734 vs.\ 0.705) and gains nothing on its training years in North America (0.468 vs.\ 0.475). The U-Net therefore hardly overfits; it falls short of climatology on training years as well (0.734 vs.\ 0.803), where climatology is fitted to the very years it is scored on. In Canada every model, persistence included, scores lower in 2019 than in the training years (U-Net 0.174 vs.\ 0.109): 2019 had fewer Canadian fires (0.9\% of land pixels per step, against 1.3\%), which makes them harder to rank.
+
+The U-Net is also by far the most expensive model (Table~\ref{tab:cost}): 56 minutes of training per run, against 53 seconds for LightGBM and less than a second for climatology and persistence. Prediction is cheap for all (9 seconds per year for the U-Net), so the cost is no obstacle to operational use, only to repeated experiments. The 39 U-Net runs of this study took 34 hours of training.
 
 \begin{table}[!tb]
-\centering\small
-\caption{AUPRC on the training years (2002--2017) and on the test year (2019), all land and per region, with the threshold-free metric. U-Net: mean over three seeds; baselines: one deterministic run. Climatology and LightGBM are scored on the years they were fitted to; persistence fits nothing.}
+\centering\footnotesize\setlength{\tabcolsep}{3.6pt}
+\caption{AUPRC on the training (2002--2017), validation (2018) and test (2019) years, mean over seeds. Climatology and LightGBM are scored on the years they were fitted to; persistence fits nothing. Training years were scored for E0 and the baselines only.}
 \label{tab:traintest}
-\input{figures/table_train_test.tex}
+\input{figures/table_splits.tex}
 \end{table}
 
 \begin{table}[!tb]
@@ -250,7 +258,7 @@ The U-Net is also by far the most expensive model (Table~\ref{tab:cost}): 1.95 m
 
 \subsection{Temporal Shift (Bonus)}
 \label{sec:temporal}
-Which training years serve a target year best? With the protocol of E0, we train on all 16 years, the 3 most recent (2015--2017), 3 drawn at random (three draws), the 3 years whose predictors are closest to the target year, or 2017 alone. The closeness is the root-mean-square difference between two years' standardised predictors, compared at the same pixel and step of the year, without fire labels. The rule is checked on 2018 and then applied to 2019 (Table~\ref{tab:temporal}). On 2018, the 3 years most similar to 2018 (2003, 2009, 2014) give a validation AUPRC of 0.681, no better than 3 random years (0.679) and worse than the 3 most recent ones (0.698). The rule thus fails its check; applied to 2019 anyway (2012, 2014, 2017), it gives 0.699, below all years (0.705) and the most recent years (0.704). The 3 most recent years are as good as all 16, and a single year costs 0.040. Recency matters more than predictor similarity in this setting. All years with seed $k$ is the same run as E0 with seed $k$ and gives the same scores (differences below $10^{-5}$, from re-evaluating E0 on the GPU), which checks that training is deterministic.
+Which training years serve a target year best? With the protocol of E0, we train on all 16 years, the 3 most recent (2015--2017), 3 drawn at random (three draws), the 3 years whose predictors are closest to the target year, or 2017 alone. The closeness is the root-mean-square difference between two years' standardised predictors, compared at the same pixel and step of the year, without fire labels. The rule is checked on 2018 and then applied to 2019 (Table~\ref{tab:temporal}). On 2018, the 3 years most similar to 2018 (2003, 2009, 2014) give a validation AUPRC of 0.681, no better than 3 random years (0.679) and worse than the 3 most recent ones (0.698). The rule thus fails its check; applied to 2019 anyway (2012, 2014, 2017), it gives 0.699, below all years (0.705) and the most recent years (0.704). The 3 most recent years are as good as all 16, and a single year costs 0.040. Recency thus serves better than predictor similarity in this setting. The distance explains why: it hardly separates the years (0.511 to 0.537 for 2018), and 39\% of it comes from precipitation and 24\% from relative humidity, which vary from week to week, against 2\% from NDVI, which describes the fuel. It mostly measures weather noise at a given date rather than fire-relevant conditions.
 
 \begin{table}[!tb]
 \centering\small
@@ -261,24 +269,39 @@ Which training years serve a target year best? With the protocol of E0, we train
 
 % =============================================================================
 \section{Discussion}
-\guide{what the drop says about fire regimes; limits ($1^\circ$ grid, one target product, one test year, three seeds, a land-matched rather than fire-matched control in E2, a similarity measure dominated by precipitation); why climatology and persistence beat the U-Net.}
-\dummy{26-28}
-\dummy{48-51}
-\dummy{53-55}
+\textbf{Does the model travel?} Not between fire regimes. In the training years, an African pixel that burns has a 78\% chance of burning at the same step of the next year; in Canada the figure is 15\%. African savanna fire is a seasonal habit, Canadian forest fire an irregular event. A model trained in one regime ranks pixels poorly in the other, in both directions (0.320 from North America to Africa, 0.082 the other way). The north of Africa shows what is missing: from November to February, 71\% of all burned pixels between the equator and 20$^\circ$N in the training years are African. Without them, the model has few examples of northern tropical land burning at that time of year. This is consistent with the empty northern belt of Figure~\ref{fig:maps}, although we did not test the mechanism separately.
+
+\textbf{Does Africa's weight harm North America?} Only slightly by its presence: removing Africa brings 0.011 AUPRC and balancing nothing measurable. Focusing on North America brings five times more. Data from the other continents does little harm in itself, but a shared model with a fixed training budget seems to serve them first. Two causes remain mixed: the North America model is specialised, and it also sees North American crops more often in the same 20\,000 iterations. For a service in Canada, our results favour a regional model with a regional threshold over a global one, but Canadian skill stays low in absolute terms (AUPRC 0.146 for a burned rate of 0.009), too low for operational use.
+
+\textbf{Why do simple baselines win?} They hold information that the U-Net is not given. Climatology knows how often each pixel burned at each date; the U-Net sees neither past fires nor its position and must infer both from weather, NDVI and population. Persistence knows what is burning now, which matters most in Canada: a burning pixel burns again at the next step in 48\% of cases, three times more often than one year later. To see whether the U-Net adds anything, we averaged its logits with those of climatology, with the weight chosen on 2018 (0.9 for climatology). The blend reaches a global AUPRC of 0.761, above climatology by 0.013 [0.012, 0.015], and by 0.019 [0.015, 0.023] in North America: the weather carries a small, real signal beyond the seasonal cycle. Climatology blended with persistence does much better (0.796 globally, 0.263 in Canada). These blends were designed after seeing the 2019 results and are exploratory, but they point to the inputs worth adding first: current and past burned area.
+
+\textbf{Limitations.}
+\begin{itemize}\setlength\itemsep{0pt}\setlength\parskip{0pt}
+\item \emph{One test year.} The bootstrap covers the variability within 2019, not between years, and rests on 12 blocks; many comparisons are made without correction. Canada's 2019 season was quiet, so its scores say little about extreme years such as 2023.
+\item \emph{Coarse target.} A $1^\circ$ pixel (over 100\,km wide at the equator) counts as burned from any burned area above zero, so a small agricultural fire weighs as much as a very large one. The scores measure where fire occurs, not how severe it is.
+\item \emph{Imperfect control.} E2 matches Africa's land, not its fires. A fire-matched removal would close the argument. In E1, African pixels are also still visible as context at the borders of crops.
+\item \emph{One architecture.} We tested one U-Net with one time step of input. Longer histories, which describe drought, or a stronger model could change the comparison with the baselines, though less probably the contrast between regions.
+\end{itemize}
 
 % =============================================================================
 \section{Conclusion}
-\guide{the answer to the question in two sentences, then the next step.}
-\dummy{29}
-\dummy{52}
+A wildfire model trained without a region does not work in that region: without Africa, the U-Net loses more than a third of its AUPRC there, and removing as much land at random does not reproduce the loss. Africa's over-representation, in turn, hardly harms North America; what helps North America is a model trained for it, with its own threshold, which reaches the level of climatology but does not exceed it. Among training years, the three most recent are as good as all sixteen, and similarity of the predictors is no better guide. The next steps are to give the U-Net the current and past burned area, to repeat the comparison over several test years, and to match the random control on fire.
 
 % =============================================================================
-\begin{thebibliography}{9}
-\bibitem{seasfire} I.~Karasante \emph{et al.}, ``SeasFire Cube: A global dataset for seasonal fire modeling in the Earth system,'' Zenodo, 2023.
+{\small
+\begin{thebibliography}{99}\setlength\itemsep{0pt}\setlength\parskip{1pt}
+\bibitem{seasfire} I.~Karasante \emph{et al.}, ``SeasFire cube -- a multivariate dataset for global wildfire modeling,'' \emph{Scientific Data}, vol.~12, 368, 2025.
+\bibitem{jones} M.~W.~Jones \emph{et al.}, ``Global and regional trends and drivers of fire under climate change,'' \emph{Rev.\ Geophys.}, vol.~60, e2020RG000726, 2022.
+\bibitem{jain} P.~Jain \emph{et al.}, ``Drivers and impacts of the record-breaking 2023 wildfire season in Canada,'' \emph{Nature Communications}, vol.~15, 2024.
 \bibitem{kondylatos} S.~Kondylatos \emph{et al.}, ``Wildfire danger prediction and understanding with deep learning,'' \emph{Geophys.\ Res.\ Lett.}, vol.~49, 2022.
+\bibitem{prapas22} I.~Prapas \emph{et al.}, ``Deep learning for global wildfire forecasting,'' arXiv:2211.00534, 2022.
 \bibitem{prapas} I.~Prapas \emph{et al.}, ``TeleViT: Teleconnection-driven transformers improve subseasonal to seasonal wildfire forecasting,'' in \emph{Proc.\ ICCV Workshops}, 2023.
 \bibitem{wilds} P.~W.~Koh \emph{et al.}, ``WILDS: A benchmark of in-the-wild distribution shifts,'' in \emph{Proc.\ ICML}, 2021.
+\bibitem{ploton} P.~Ploton \emph{et al.}, ``Spatial validation reveals poor predictive performance of large-scale ecological mapping models,'' \emph{Nature Communications}, vol.~11, 4540, 2020.
+\bibitem{archibald} S.~Archibald, C.~E.~R.~Lehmann, J.~L.~G\'omez-Dans, and R.~A.~Bradstock, ``Defining pyromes and global syndromes of fire regimes,'' \emph{PNAS}, vol.~110, pp.~6442--6447, 2013.
+\bibitem{lgbm} G.~Ke \emph{et al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Proc.\ NeurIPS}, 2017.
 \bibitem{unet} O.~Ronneberger, P.~Fischer, and T.~Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \emph{Proc.\ MICCAI}, 2015.
 \bibitem{focal} T.-Y.~Lin, P.~Goyal, R.~Girshick, K.~He, and P.~Doll\'ar, ``Focal loss for dense object detection,'' in \emph{Proc.\ ICCV}, 2017.
-\end{thebibliography}
+\bibitem{saito} T.~Saito and M.~Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \emph{PLOS ONE}, vol.~10, e0118432, 2015.
+\end{thebibliography}}
 \end{document}
